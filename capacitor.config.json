@@ -1,0 +1,23 @@
+{
+  "appId": "com.jam.store",
+  "appName": "Jam store",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "Camera": {
+      "presentationOptions": ["alert"]
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "resetWhenUpdate": false
+    }
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": false,
+    "backgroundColor": "#05070e"
+  }
+}

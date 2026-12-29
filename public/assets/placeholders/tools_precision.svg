@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#090d16" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d4af37" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#78350f" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="200" height="200" rx="32" fill="url(#bg)" />
+  <circle cx="100" cy="85" r="70" fill="url(#glow)" />
+
+  <!-- Outer Luxury Border -->
+  <rect x="3" y="3" width="194" height="194" rx="29" fill="none" stroke="url(#metal)" stroke-width="1.5" stroke-opacity="0.4" />
+  
+  <!-- Circuit tech grid accents -->
+  <path d="M 25 35 L 50 35 L 60 45" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-opacity="0.25" />
+  <circle cx="60" cy="45" r="2" fill="#3b82f6" opacity="0.4" />
+  <path d="M 175 35 L 150 35 L 140 45" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-opacity="0.25" />
+  <circle cx="140" cy="45" r="2" fill="#3b82f6" opacity="0.4" />
+
+  <!-- Central Visual Vector Icon -->
+  <g transform="translate(100, 85)" filter="url(#shadow)">
+    
+      <!-- Precision Screwdriver -->
+      <rect x="-24" y="-38" width="10" height="42" rx="3" fill="#2563eb" stroke="#60a5fa" stroke-width="1.5" />
+      <rect x="-21" y="4" width="4" height="24" fill="#cbd5e1" />
+      <path d="M -23 28 L -19 36 L -15 28 Z" fill="#94a3b8" />
+      <!-- Curved Tweezers -->
+      <path d="M 8 -38 C 16 -10, 22 15, 12 36" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round" />
+      <path d="M 22 -38 C 24 -10, 26 15, 14 36" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round" />
+      <!-- Golden Screws -->
+      <circle cx="-2" cy="-10" r="3" fill="#eab308" />
+      <circle cx="2" cy="10" r="3" fill="#eab308" />
+    
+  </g>
+
+  <!-- Bottom Capsule Tag -->
+  <rect x="20" y="152" width="160" height="34" rx="17" fill="#0b1120" stroke="url(#metal)" stroke-width="1.2" stroke-opacity="0.6" />
+  <text x="100" y="174" font-family="system-ui, -apple-system, Cairo, sans-serif" font-size="11.5" font-weight="900" fill="#f8fafc" text-anchor="middle" direction="rtl">
+    طقم مفكات وملاقط دقيقة
+  </text>
+  <text x="100" y="145" font-family="system-ui, -apple-system, sans-serif" font-size="8.5" font-weight="700" fill="#3b82f6" text-anchor="middle" letter-spacing="0.5">
+    أدوات ومعدات الصيانة
+  </text>
+</svg>

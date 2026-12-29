@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <title>شركة نمبر ون (Nambar 1) — منظومة JAM SYSTEM PRO للمحاسبة ونقاط البيع</title>
+    <meta name="description" content="الموقع الرسمي لشركة نمبر ون للأنظمة المحاسبية والبرمجيات — تنزيل نسخ الكمبيوتر (EXE) والأندرويد (APK)، مقالات تقنية ومحاسبية، وإنشاء حساب تاجر جديد." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="شركة نمبر ون (Nambar 1) — منظومة JAM SYSTEM PRO للمحاسبة ونقاط البيع" />
+    <meta property="og:description" content="الموقع الرسمي لشركة نمبر ون للأنظمة المحاسبية والبرمجيات — تنزيل نسخ الكمبيوتر (EXE) والأندرويد (APK)، مقالات تقنية ومحاسبية، وإنشاء حساب تاجر جديد." />
+    <meta property="og:site_name" content="شركة نمبر ون | Nambar 1" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="شركة نمبر ون (Nambar 1) — منظومة JAM SYSTEM PRO للمحاسبة ونقاط البيع" />
+    <meta name="twitter:description" content="تنزيل نسخ الكمبيوتر (EXE) والأندرويد (APK)، شروحات ومقالات محاسبية، وإنشاء حساب متجرك مباشرة عبر بوابة شركة نمبر ون." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "شركة نمبر ون - JAM System Pro",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Windows 7, Windows 8, Windows 10, Windows 11, Android 7+",
+        "description": "المنظومة المحاسبية والتجارية الشاملة لإدارة المتاجر، المستودعات، نقاط البيع، وسوق الجملة B2B من شركة نمبر ون.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "YER"
+        }
+      }
+    </script>
+    <link id="app-icon-png" rel="icon" type="image/png" sizes="512x512" href="./assets/icons/merchant-app-icon.png?v=royal104" />
+    <link id="app-icon-ico" rel="icon" type="image/x-icon" href="./assets/icons/merchant-app-icon.ico?v=royal104" />
+    <link class="app-apple-icon" rel="apple-touch-icon" sizes="180x180" href="./assets/icons/merchant-app-icon.png?v=royal104" />
+    <link class="app-apple-icon" rel="apple-touch-icon" sizes="152x152" href="./assets/icons/merchant-app-icon.png?v=royal104" />
+    <link class="app-apple-icon" rel="apple-touch-icon" sizes="167x167" href="./assets/icons/merchant-app-icon.png?v=royal104" />
+    <link class="app-apple-icon" rel="apple-touch-icon" sizes="512x512" href="./assets/icons/merchant-app-icon.png?v=royal104" />
+    <link id="app-shortcut-icon" rel="shortcut icon" href="./assets/icons/merchant-app-icon.ico?v=royal104" />
+    <link id="app-manifest-link" rel="manifest" href="./manifest.json?v=royal104" />
+    <meta name="theme-color" content="#050814" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta id="apple-app-title" name="apple-mobile-web-app-title" content="JAM System Pro" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <script>
+      (function() {
+        try {
+          var path = window.location.pathname || '';
+          var search = window.location.search || '';
+          var storedVar = localStorage.getItem('JAM_APP_VARIANT') || '';
+          var isCustomer =
+            path.indexOf('/portal') === 0 ||
+            path.indexOf('/cp') === 0 ||
+            path.indexOf('/customer') === 0 ||
+            search.indexOf('JAM_PORTAL') !== -1 ||
+            search.indexOf('CUSTOMER') !== -1 ||
+            storedVar.indexOf('CUSTOMER') !== -1 ||
+            storedVar.indexOf('PORTAL') !== -1 ||
+            storedVar === 'store_pro';
+
+          if (isCustomer) {
+            var pngLink = document.getElementById('app-icon-png');
+            var icoLink = document.getElementById('app-icon-ico');
+            var shortcutLink = document.getElementById('app-shortcut-icon');
+            var manifestLink = document.getElementById('app-manifest-link');
+            var appleTitle = document.getElementById('apple-app-title');
+            if (pngLink) pngLink.href = '/assets/icons/customer-vip-icon.png?v=royal104';
+            if (icoLink) icoLink.href = '/assets/icons/customer-vip-icon.ico?v=royal104';
+            if (shortcutLink) shortcutLink.href = '/assets/icons/customer-vip-icon.ico?v=royal104';
+            if (manifestLink) manifestLink.href = '/manifest-customer.json?v=royal104';
+            if (appleTitle) appleTitle.content = 'Store Pro VIP';
+            var appleIcons = document.querySelectorAll('.app-apple-icon');
+            for (var i = 0; i < appleIcons.length; i++) {
+              appleIcons[i].href = '/assets/icons/customer-vip-icon.png?v=royal104';
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      (function() {
+        function isIgnoredError(msg) {
+          if (!msg) return true;
+          var s = String(msg).toLowerCase();
+          return (
+            s === 'script error.' ||
+            s === 'script error' ||
+            s.indexOf('script error') !== -1 ||
+            s.indexOf('unexpected token') !== -1 ||
+            s.indexOf('syntaxerror') !== -1 ||
+            s.indexOf('internal assertion failed') !== -1
+          );
+        }
+
+        window.onerror = function(message, source, lineno, colno, error) {
+          if (isIgnoredError(message)) {
+            return true;
+          }
+        };
+
+        window.addEventListener('error', function(event) {
+          if (!event) return;
+          var msg = event.message || (event.error && event.error.message) || '';
+          if (isIgnoredError(msg)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function(event) {
+          if (!event) return;
+          var reason = event.reason && (event.reason.message || event.reason) || '';
+          if (isIgnoredError(reason)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+  </head>
+  <body class="bg-[#040711] text-white">
+    <div id="root">
+      <div id="jam-initial-boot-splash" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#040711;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;">
+        <div style="width:48px;height:48px;border-radius:50%;border:3px solid rgba(242,201,76,0.2);border-top-color:#f2c94c;animation:jamBootSpin 0.85s linear infinite;"></div>
+        <div style="font-size:18px;font-weight:900;color:#f8dc7a;letter-spacing:0.3px;">JAM System Pro</div>
+        <div style="font-size:12px;color:#94a3b8;font-weight:600;">جاري فتح بوابة تسجيل الدخول...</div>
+      </div>
+      <style>@keyframes jamBootSpin{to{transform:rotate(360deg)}}</style>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

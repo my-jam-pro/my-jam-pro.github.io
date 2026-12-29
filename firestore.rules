@@ -1,0 +1,2511 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Master SuperAdmin helper function (مالك النظام والمدير العام + فحص آمن لخصائص التوكن دون أخطاء خصائص غير معرفة)
+    function isSuperAdmin() {
+      return (request.auth != null && (
+        request.auth.uid == 'master-a777503191' ||
+        request.auth.uid == 'master-joad7723' ||
+        request.auth.token.get('admin', false) == true ||
+        request.auth.token.get('role', '') == 'superadmin' ||
+        (request.auth.token.get('email', '') != null && request.auth.token.get('email', '') != '' && (
+          request.auth.token.get('email', '').lower() == 'a777503191@gmail.com' ||
+          request.auth.token.get('email', '').lower() == 'a777503191@jam-pro.net' ||
+          request.auth.token.get('email', '').lower() == 'superadmin_master@jam-pro.net' ||
+          request.auth.token.get('email', '').lower() == 'joad7723@gmail.com' ||
+          request.auth.token.get('email', '').lower() == 'abojoadabdo7723@gmail.com' ||
+          request.auth.token.get('email', '').lower() == 'system@jam-pro.net'
+        )) ||
+        (request.auth.token.get('phone_number', '') in ['777503191', '+967777503191', '772315106', '+967772315106']) ||
+        (request.auth.token.get('phone', '') in ['777503191', '+967777503191', '772315106', '+967772315106']) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'superadmin' ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isSuperAdmin', false) == true
+          )
+        )
+      ));
+    }
+
+    // Authenticated User helper function
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // عزل المتاجر: فحص ما إذا كان المستخدم مسجلاً كموظف رسمي داخل stores/{storeId}/employees/{uid}
+    function isStoreEmployee(storeId) {
+      return isAuthenticated() && storeId != null && storeId != '' && exists(/databases/$(database)/documents/stores/$(storeId)/employees/$(request.auth.uid));
+    }
+
+    // فحص ما إذا كان هناك عقد ارتباط نشط وساري المفعول في store_links أو b2bConnections
+    function hasActiveStoreLink(storeId) {
+      let forwardLink = 'link_' + storeId + '_' + request.auth.uid;
+      let reverseLink = 'link_' + request.auth.uid + '_' + storeId;
+      let directForward = storeId + '_' + request.auth.uid;
+      let directReverse = request.auth.uid + '_' + storeId;
+      return isAuthenticated() && storeId != null && storeId != '' && (
+        (exists(/databases/$(database)/documents/store_links/$(forwardLink)) &&
+         get(/databases/$(database)/documents/store_links/$(forwardLink)).data.get('status', '').upper() == 'ACTIVE') ||
+        (exists(/databases/$(database)/documents/store_links/$(reverseLink)) &&
+         get(/databases/$(database)/documents/store_links/$(reverseLink)).data.get('status', '').upper() == 'ACTIVE') ||
+        (exists(/databases/$(database)/documents/store_links/$(directForward)) &&
+         get(/databases/$(database)/documents/store_links/$(directForward)).data.get('status', '').upper() == 'ACTIVE') ||
+        (exists(/databases/$(database)/documents/store_links/$(directReverse)) &&
+         get(/databases/$(database)/documents/store_links/$(directReverse)).data.get('status', '').upper() == 'ACTIVE') ||
+        (exists(/databases/$(database)/documents/b2bConnections/$(directForward)) &&
+         get(/databases/$(database)/documents/b2bConnections/$(directForward)).data.get('status', '').lower() == 'active') ||
+        (exists(/databases/$(database)/documents/b2bConnections/$(directReverse)) &&
+         get(/databases/$(database)/documents/b2bConnections/$(directReverse)).data.get('status', '').lower() == 'active')
+      );
+    }
+
+    // فحص ما إذا كان الصنف منشوراً صراحةً من التاجر في سوق الجملة أو الكتالوج العام
+    function isPublishedCatalogItem(docData) {
+      return docData != null && (
+        docData.get('status', '') == 'published_in_market' ||
+        docData.get('isPublishedToMarket', false) == true ||
+        docData.get('isMarketPublished', false) == true ||
+        docData.get('isB2BPublished', false) == true ||
+        docData.get('isPublicCatalog', false) == true ||
+        docData.get('publishedToCustomerPortal', false) == true ||
+        docData.get('showInCustomerApp', false) == true
+      );
+    }
+
+    // فحص ما إذا كان سجل العميل يخص المستخدم المصادق شخصياً
+    function isOwnCustomerRecord(docData, docId) {
+      return isAuthenticated() && docData != null && (
+        request.auth.uid == docId ||
+        docData.get('userId', '') == request.auth.uid ||
+        docData.get('customerId', '') == request.auth.uid ||
+        docData.get('linkedUid', '') == request.auth.uid ||
+        (
+          docData.get('phone', '') != '' &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('phone', '') == docData.get('phone', '')
+        )
+      );
+    }
+
+    // فحص خلو البيانات العامة والمشتركة في سوق الجملة وبوابة الزبائن من أي حقول تكلفة أو هامش ربح (Cost Price Isolation)
+    function hasNoCostFields(docData) {
+      return docData != null && !docData.keys().hasAny([
+        'cost', 'costPrice', 'purchasePrice', 'buyPrice',
+        'supplierCost', 'unitCost', 'lastCostPrice', 'averageCost',
+        'profit', 'profitMargin', 'margin', 'totalCost',
+        'purchaseInvoiceId', 'purchaseHistory'
+      ]);
+    }
+
+    // التحقق المحاسبي: منع حقن مبالغ أو خصومات سالبة مباشرة في الفواتير والمبيعات والقيود المالية
+    function hasValidNonNegativeFinancials(docData) {
+      return docData != null &&
+        (!('total' in docData) || !(docData.total is number) || docData.total >= 0) &&
+        (!('discount' in docData) || !(docData.discount is number) || docData.discount >= 0) &&
+        (!('amount' in docData) || !(docData.amount is number) || docData.amount >= 0);
+    }
+
+    // الصلاحية الشاملة للوصول للمتجر: المالك أو الموظف التابع للمحل/الفرع المحدد حصراً (مع استثناء حسابات الزبائن من صلاحية موظفي المتجر)
+    function canUserDocAccessStore(storeId) {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let userRole = userDoc.get('role', '').lower();
+      let assignedBranch = userDoc.get('shopId', userDoc.get('storeId', ''));
+      return !(userRole in ['customer', 'client', 'consumer']) && (
+        assignedBranch != null && assignedBranch != '' && assignedBranch != userDoc.get('ownerId', '')
+          ? assignedBranch == storeId
+          : (userDoc.get('ownerId', '') == storeId || assignedBranch == storeId || userDoc.get('primaryStoreId', '') == storeId)
+      );
+    }
+
+    function canAccessStore(storeId) {
+      return (request.auth != null && storeId != null && storeId != '' && (
+        request.auth.uid == storeId ||
+        request.auth.token.get('storeId', '') == storeId ||
+        request.auth.token.get('shopId', '') == storeId
+      )) || isSuperAdmin() || (
+        request.auth != null && storeId != null && storeId != '' && (
+          exists(/databases/$(database)/documents/stores/$(storeId)/employees/$(request.auth.uid)) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && canUserDocAccessStore(storeId))
+        )
+      );
+    }
+
+    // فحص ما إذا كان المستند يتبع المتجر/الفرع الحالي للمستخدم (عزل المستأجرين والفروع الصارم)
+    function belongsToStore(docData) {
+      return (request.auth != null && docData != null && (
+        docData.get('ownerId', '') == request.auth.uid ||
+        docData.get('storeId', '') == request.auth.uid ||
+        docData.get('shopId', '') == request.auth.uid ||
+        docData.get('createdBy', '') == request.auth.uid ||
+        docData.get('createdByMerchantId', '') == request.auth.uid ||
+        docData.get('wholesalerId', '') == request.auth.uid ||
+        docData.get('retailerId', '') == request.auth.uid ||
+        docData.get('supplierId', '') == request.auth.uid ||
+        docData.get('buyerId', '') == request.auth.uid ||
+        docData.get('senderStoreId', '') == request.auth.uid ||
+        docData.get('targetSupplierId', '') == request.auth.uid ||
+        docData.get('deliveryAgentId', '') == request.auth.uid
+      )) || isSuperAdmin() || (request.auth != null && docData != null && (
+        canAccessStore(docData.get('storeId', '')) ||
+        canAccessStore(docData.get('shopId', '')) ||
+        canAccessStore(docData.get('ownerId', ''))
+      ));
+    }
+
+    // فحص ما إذا كان المستخدم مالكاً أو مديراً للمتجر المعني (لحماية الحذف والتعديلات المالية الحساسة)
+    function isStoreManagerOrOwner(docData) {
+      return (request.auth != null && docData != null && (
+        docData.get('ownerId', '') == request.auth.uid ||
+        docData.get('storeId', '') == request.auth.uid ||
+        docData.get('shopId', '') == request.auth.uid ||
+        docData.get('createdBy', '') == request.auth.uid ||
+        docData.get('createdByMerchantId', '') == request.auth.uid
+      )) || isSuperAdmin() || (
+        request.auth != null && docData != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '').lower() in ['owner', 'store_manager', 'manager', 'branch_manager', 'admin', 'superadmin'] &&
+        (
+          canAccessStore(docData.get('storeId', '')) ||
+          canAccessStore(docData.get('shopId', '')) ||
+          canAccessStore(docData.get('ownerId', ''))
+        )
+      );
+    }
+
+    // التحقق من صحة معرّفات المستندات لمنع حقن السلاسل الطويلة أو الرموز غير الصالحة
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // مطابقة المتجر بشكل متوافق مع استعلامات list دون قراءة متداخلة على resource.data
+    function matchesUserShopId(targetShopId) {
+      return isAuthenticated() && targetShopId is string && targetShopId != '' && (
+        request.auth.uid == targetShopId ||
+        request.auth.token.get('storeId', '') == targetShopId ||
+        request.auth.token.get('shopId', '') == targetShopId ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '').lower() in ['customer', 'client', 'consumer']) &&
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('ownerId', '') == targetShopId ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('shopId', '') == targetShopId ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('storeId', '') == targetShopId ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('primaryStoreId', '') == targetShopId
+          )
+        )
+      );
+    }
+
+    // فحص مالك المحل الفعلي أو المالك الأعلى حصراً (يمنع الكاشير وأمين الصندوق ومدير الفرع من سحب/تعديل الفائض)
+    function isStoreOwnerOrSuperAdmin(storeId) {
+      return isSuperAdmin() || (
+        isAuthenticated() && storeId is string && storeId != '' && (
+          request.auth.uid == storeId ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            (
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isOwner', false) == true ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '').lower() in [
+                'owner', 'superadmin', 'importer', 'mega_wholesale', 'master_wholesale', 'wholesaler', 'retailer'
+              ]
+            ) &&
+            (
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('ownerId', '') == storeId ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('shopId', '') == storeId ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('storeId', '') == storeId
+            )
+          )
+        )
+      );
+    }
+
+    // حماية دائمة للمالك الأعلى للمشروع ضد أي حذف (مع فحص نوع النص قبل .lower() لمنع تعطل القاعدة عند وجود قيم null)
+    function isProtectedMasterOwnerDoc(docId, docData) {
+      return docId == 'master-a777503191' ||
+        docId == 'master-joad7723' ||
+        (docData != null && (
+          (docData.get('email', '') is string && docData.get('email', '').lower() in ['a777503191@gmail.com', 'a777503191@jam-pro.net', 'superadmin_master@jam-pro.net']) ||
+          (docData.get('ownerEmail', '') is string && docData.get('ownerEmail', '').lower() in ['a777503191@gmail.com', 'a777503191@jam-pro.net', 'superadmin_master@jam-pro.net']) ||
+          (docData.get('phone', '') is string && docData.get('phone', '') in ['777503191', '+967777503191']) ||
+          (docData.get('role', '') is string && docData.get('role', '').lower() == 'superadmin') ||
+          docData.get('isSuperAdmin', false) == true
+        ));
+    }
+
+    // دوال التحقق البنيوي لمنظومة مكاتب الأمانات والطرود (Validation Blueprints)
+    function isValidConsignmentOffice(data) {
+      return data != null &&
+        data.get('id', '') is string && data.get('id', '').size() <= 128 &&
+        data.get('name', '') is string && data.get('name', '').size() >= 1 && data.get('name', '').size() <= 160 &&
+        data.get('governorate', '') is string && data.get('governorate', '').size() <= 100 &&
+        data.get('area', '') is string && data.get('area', '').size() <= 120 &&
+        data.get('phone', '') is string && data.get('phone', '').size() <= 40 &&
+        data.get('address', '') is string && data.get('address', '').size() <= 300 &&
+        data.get('status', '') in ['approved', 'pending', 'rejected'] &&
+        data.get('createdByShopId', '') is string && data.get('createdByShopId', '').size() >= 1 && data.get('createdByShopId', '').size() <= 128 &&
+        data.get('createdByShopName', '') is string && data.get('createdByShopName', '').size() <= 160 &&
+        data.get('createdByRole', '') in ['superadmin', 'merchant'];
+    }
+
+    function isValidShopConsignmentSettings(data) {
+      return data != null &&
+        data.get('shopId', '') is string && data.get('shopId', '').size() >= 1 && data.get('shopId', '').size() <= 128 &&
+        data.get('feeType', '') in ['percentage', 'fixed'] &&
+        (data.get('feeValue', 0) is int || data.get('feeValue', 0) is float) && data.get('feeValue', 0) >= 0 &&
+        data.get('feePayer', '') in ['merchant', 'customer', 'split'] &&
+        data.get('currency', 'YER') in ['YER', 'SAR', 'USD'];
+    }
+
+    function isValidConsignmentParcel(data) {
+      return data != null &&
+        data.get('id', '') is string && data.get('id', '').size() <= 128 &&
+        data.get('shopId', '') is string && data.get('shopId', '').size() >= 1 && data.get('shopId', '').size() <= 128 &&
+        data.get('shopName', '') is string && data.get('shopName', '').size() <= 160 &&
+        data.get('officeId', '') is string && data.get('officeId', '').size() >= 1 && data.get('officeId', '').size() <= 128 &&
+        data.get('officeName', '') is string && data.get('officeName', '').size() <= 160 &&
+        data.get('customerName', '') is string && data.get('customerName', '').size() >= 1 && data.get('customerName', '').size() <= 160 &&
+        data.get('customerPhone', '') is string && data.get('customerPhone', '').size() >= 1 && data.get('customerPhone', '').size() <= 40 &&
+        data.get('parcelDescription', '') is string && data.get('parcelDescription', '').size() <= 400 &&
+        (data.get('parcelValue', 0) is int || data.get('parcelValue', 0) is float) && data.get('parcelValue', 0) >= 0 &&
+        (data.get('feeAmount', 0) is int || data.get('feeAmount', 0) is float) && data.get('feeAmount', 0) >= 0 &&
+        data.get('feeType', 'fixed') in ['percentage', 'fixed'] &&
+        data.get('feePayer', 'customer') in ['merchant', 'customer', 'split'] &&
+        data.get('currency', 'YER') in ['YER', 'SAR', 'USD'] &&
+        data.get('status', '') in ['at_office', 'delivered'] &&
+        data.get('trackingCode', '') is string && data.get('trackingCode', '').size() >= 1 && data.get('trackingCode', '').size() <= 64;
+    }
+
+    // هرم الطبقات التجارية الخمسي (0: المالك الأعلى، 1: مستورد، 2: جملة الجملة، 3: جملة، 4: تجزئة، 5: مواطن/زبون)
+    function getUserTierLevel() {
+      return isSuperAdmin()
+        ? 0
+        : (
+          isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            ? (
+              ('tierLevel' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tierLevel is int &&
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tierLevel >= 0 &&
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tierLevel <= 5)
+                ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tierLevel
+                : (
+                  get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '').lower() in ['customer', 'client', 'consumer']
+                    ? 5
+                    : (
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('businessType', '').lower() in ['importer', 'distributor', 'agency'] ||
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tier', '').lower() == 'importer'
+                        ? 1
+                        : (
+                          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('businessType', '').lower() in ['mega_wholesale', 'wholesale_wholesale', 'super_wholesaler', 'major_wholesaler'] ||
+                          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tier', '').lower() == 'mega_wholesale'
+                            ? 2
+                            : (
+                              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('businessType', '').lower() in ['wholesale', 'wholesaler'] ||
+                              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tier', '').lower() == 'wholesaler'
+                                ? 3
+                                : 4
+                            )
+                        )
+                    )
+                )
+            )
+            : 5
+        );
+    }
+
+    // التحقق من صلاحية الإعلان الهرمي: يمنع أي طبقة من استهداف نفس الطبقة أو أعلى، ويحصر تاجر التجزئة (4) في المواطنين (5) فقط
+    function isValidHierarchicalAd(data) {
+      let pubLevel = data.get('publisherTierLevel', 4);
+      let audiences = data.get('allowedAudienceTiers', [5]);
+      return data != null &&
+        hasNoCostFields(data) &&
+        data.get('storeId', '') is string && data.get('storeId', '').size() >= 1 && data.get('storeId', '').size() <= 128 &&
+        data.get('productName', '') is string && data.get('productName', '').size() >= 1 && data.get('productName', '').size() <= 200 &&
+        (data.get('price', 0) is int || data.get('price', 0) is float) && data.get('price', 0) >= 0 &&
+        pubLevel is int && pubLevel >= 0 && pubLevel <= 4 &&
+        audiences is list && audiences.size() >= 1 && audiences.size() <= 5 && (
+          (pubLevel == 0 && audiences.hasOnly([1, 2, 3, 4, 5])) ||
+          (pubLevel == 1 && audiences.hasOnly([2, 3, 4, 5])) ||
+          (pubLevel == 2 && audiences.hasOnly([3, 4, 5])) ||
+          (pubLevel == 3 && audiences.hasOnly([4, 5])) ||
+          (pubLevel == 4 && audiences.hasOnly([5]))
+        );
+    }
+
+    // ===== مصفوفة صلاحيات الموظفين الـ 7 الموحدة (Phase 3 Staff RBAC) مع التوافق الكامل للأدوار القديمة =====
+    function getCurrentUserRole() {
+      return isSuperAdmin()
+        ? 'superadmin'
+        : (
+          isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '').lower()
+            : ''
+        );
+    }
+
+    function isStoreManagerRole() {
+      return getCurrentUserRole() in ['store_manager', 'manager', 'branch_manager', 'admin'];
+    }
+
+    function isCashierRole() {
+      return getCurrentUserRole() in ['cashier', 'sales', 'sales_rep', 'pos'];
+    }
+
+    function isTreasuryRole() {
+      return getCurrentUserRole() in ['treasury', 'accountant', 'treasurer', 'finance'];
+    }
+
+    function isWarehouseRole() {
+      return getCurrentUserRole() in ['warehouse', 'inventory_manager', 'packer', 'staff', 'warehouse_worker', 'warehouse_keeper', 'storekeeper', 'employee'];
+    }
+
+    function isEngineerRole() {
+      return getCurrentUserRole() in ['engineer', 'technician', 'maintenance'];
+    }
+
+    function isDeliveryCourierRole() {
+      return getCurrentUserRole() in ['delivery_courier', 'delivery_agent', 'driver', 'delivery', 'courier'];
+    }
+
+    function isConsignmentOfficerRole() {
+      return getCurrentUserRole() in ['consignment_office', 'consignment', 'custody_officer', 'amanat'];
+    }
+
+    // الموظفون المحصورون بقطاعاتهم فقط (لا وصول لهم للفواتير، الصناديق، المحاسبة، أو إعدادات المتجر)
+    function isRestrictedNonAccountingStaff() {
+      return isEngineerRole() || isDeliveryCourierRole() || isConsignmentOfficerRole();
+    }
+
+    // هل المستخدم مخول بتعديل إعدادات المتجر؟ (المالك الفعلي أو مدير المتجر أو السوبر أدمن فقط)
+    function canModifyStoreSettings(storeId) {
+      return isStoreOwnerOrSuperAdmin(storeId) || (isStoreManagerRole() && canAccessStore(storeId));
+    }
+
+    // هل المستخدم مخول بالكتابة في الصيانة؟ (يمنع أمين الصندوق، المستودع، التوصيل، والأمانات)
+    function canWriteMaintenance(storeId) {
+      return isStoreOwnerOrSuperAdmin(storeId) || (
+        canAccessStore(storeId) && (isStoreManagerRole() || isEngineerRole() || isCashierRole())
+      );
+    }
+
+    // هل المستخدم مخول بإنشاء/حذف المخزون؟ (المالك، المدير، أو موظف المستودع فقط — يمنع أمين الصندوق، الكاشير، المهندس، التوصيل، والأمانات)
+    function canManageInventoryFull(storeId) {
+      return isStoreOwnerOrSuperAdmin(storeId) || (
+        canAccessStore(storeId) && (isStoreManagerRole() || isWarehouseRole())
+      );
+    }
+
+    // هل المستخدم مخول بتحديث المخزون؟ (يسمح للكاشير بخصم الكمية عند البيع دون المساس بأسعار التكلفة، ويمنع أمين الصندوق والمهندس والتوصيل والأمانات)
+    function canUpdateInventoryRecord(storeId, oldData, newData) {
+      return canManageInventoryFull(storeId) || (
+        canAccessStore(storeId) &&
+        isCashierRole() &&
+        !newData.diff(oldData).affectedKeys().hasAny(['cost', 'costPrice', 'purchasePrice', 'buyPrice', 'supplierCost', 'unitCost', 'lastCostPrice', 'averageCost'])
+      );
+    }
+
+    // فحص ما إذا كان الصندوق هو صندوق الكاش اليومي المسموح للكاشير فقط (مع منع الصناديق السيادية والفائض والبنوك)
+    function isDailyCashVault(vaultId, data) {
+      return vaultId.matches('.*(v1|CASH_BOX|cash_box|main_cash|daily_cash).*') ||
+        (data != null && (
+          data.get('id', '') in ['v1', 'CASH_BOX', 'cash_box', 'main_cash', 'daily_cash'] ||
+          data.get('type', '').lower() in ['cash', 'cash_box', 'daily_cash', 'pos_cash']
+        ));
+    }
+
+    // فحص تعيين الطرد/الطلب لعامل التوصيل الحالي حصراً
+    function isAssignedToCurrentCourier(docData) {
+      return isAuthenticated() && docData != null && (
+        docData.get('deliveryAgentId', '') == request.auth.uid ||
+        docData.get('courierId', '') == request.auth.uid ||
+        docData.get('assignedCourierId', '') == request.auth.uid
+      );
+    }
+
+    // تقييد موظفي وملاك متاجر التجزئة (tierLevel == 4) بالمواطنين فقط في الفواتير والحسابات (منع فواتير الجملة للتجار)
+    function isAllowedForRetailTier(data) {
+      return isSuperAdmin() || getUserTierLevel() != 4 || (
+        data != null &&
+        data.get('isB2BWholesale', false) != true &&
+        data.get('invoiceType', '').lower() != 'wholesale' &&
+        data.get('saleType', '').lower() != 'wholesale' &&
+        data.get('buyerType', '').lower() != 'merchant' &&
+        data.get('accountType', '').lower() != 'merchant' &&
+        data.get('buyerTierLevel', 5) == 5
+      );
+    }
+
+    // 1. مسار الفهرس السريع للمستخدمين (user_index/{userId}) لدعم الدخول الموحد (قراءة بالمفتاح فقط ومنع سحب القائمة دون مصادقة)
+    match /user_index/{userId} {
+      allow get: if true;
+      allow list: if isAuthenticated();
+      allow write: if isAuthenticated() && (
+        request.auth.uid == userId ||
+        (request.resource != null && request.resource.data.get('uid', '') == request.auth.uid) ||
+        (request.resource != null && request.resource.data.get('ownerId', '') == request.auth.uid) ||
+        (request.resource != null && request.resource.data.get('storeId', '') == request.auth.uid) ||
+        (request.resource != null && request.resource.data.get('shopId', '') == request.auth.uid) ||
+        (request.resource != null && request.resource.data.get('createdByMerchantId', '') == request.auth.uid) ||
+        isSuperAdmin() ||
+        (request.resource != null && canAccessStore(request.resource.data.get('ownerId', ''))) ||
+        (request.resource != null && canAccessStore(request.resource.data.get('storeId', '')))
+      );
+    }
+
+    // 2. تحديثات وتنبيهات الطوارئ وإيقاف النسخ القديمة
+    match /emergency_hotfixes/{hotfixId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /global_hotfixes/{hotfixId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    // 3. معمارية المتاجر المعزولة الحديثة (Multi-Tenant Store Isolation)
+    match /stores/{storeId} {
+      allow create: if isAuthenticated() && (request.auth.uid == storeId || isSuperAdmin());
+      allow get: if true;
+      allow list: if isAuthenticated();
+      allow update: if canModifyStoreSettings(storeId);
+      allow delete: if !isProtectedMasterOwnerDoc(storeId, resource.data) && (isSuperAdmin() || (isAuthenticated() && request.auth.uid == storeId));
+
+      // حصر كافة الفواتير، المخزون، الزبائن، المبيعات، والديون داخل المتجر المعني حسب صلاحية الدور الوظيفي
+      match /invoices/{invoiceId} {
+        allow read: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow create: if canAccessStore(storeId) &&
+                      !isRestrictedNonAccountingStaff() &&
+                      isAllowedForRetailTier(request.resource.data) &&
+                      hasValidNonNegativeFinancials(request.resource.data) &&
+                      (!('createdAt' in request.resource.data) || !(request.resource.data.createdAt is timestamp) || request.resource.data.createdAt <= request.time);
+        allow update, delete: if canModifyStoreSettings(storeId);
+      }
+
+      match /inventory/{productId} {
+        allow read: if (canAccessStore(storeId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole()) ||
+                    (isAuthenticated() && isPublishedCatalogItem(resource.data));
+        allow create: if canManageInventoryFull(storeId);
+        allow update: if canUpdateInventoryRecord(storeId, resource.data, request.resource.data);
+        allow delete: if canManageInventoryFull(storeId);
+      }
+
+      match /customers/{customerId} {
+        allow read: if (canAccessStore(storeId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole()) || isOwnCustomerRecord(resource.data, customerId);
+        allow create, update: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff() && isAllowedForRetailTier(request.resource.data);
+        allow delete: if canModifyStoreSettings(storeId);
+      }
+
+      match /employees/{employeeId} {
+        allow read: if canAccessStore(storeId);
+        allow write: if isSuperAdmin() || canModifyStoreSettings(storeId);
+      }
+
+      match /vouchers/{voucherId} {
+        allow read: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow create: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow update, delete: if canModifyStoreSettings(storeId);
+      }
+
+      match /maintenance/{jobId} {
+        allow read: if canAccessStore(storeId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole();
+        allow create, update: if canWriteMaintenance(storeId);
+        allow delete: if canModifyStoreSettings(storeId);
+      }
+
+      match /sales/{saleId} {
+        allow read: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow create: if canAccessStore(storeId) &&
+                      !isRestrictedNonAccountingStaff() &&
+                      isAllowedForRetailTier(request.resource.data) &&
+                      hasValidNonNegativeFinancials(request.resource.data);
+        allow update, delete: if canModifyStoreSettings(storeId);
+      }
+
+      match /debts/{debtId} {
+        allow read: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow create, update: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff() && isAllowedForRetailTier(request.resource.data);
+        allow delete: if canModifyStoreSettings(storeId);
+      }
+
+      // تسويات الفائض والعجز داخل المتجر: الموظف المالي/الكاشير يسجل المطابقة، ومالك المحل الفعلي فقط يسحب الفائض أو يعدل السجل
+      match /cash_drawer_reconciliations/{recId} {
+        allow read: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff();
+        allow create: if canAccessStore(storeId) && !isRestrictedNonAccountingStaff() && !isWarehouseRole();
+        allow update, delete: if isStoreOwnerOrSuperAdmin(storeId);
+      }
+
+      // بيانات التحقق وحالة الترحيل الآمن للمتجر (storage_migration_v4)
+      match /meta/{metaId} {
+        allow read: if canAccessStore(storeId);
+        allow create, update: if isValidId(metaId) && (isSuperAdmin() || canAccessStore(storeId));
+        allow delete: if isSuperAdmin();
+      }
+
+      // صناديق المتجر المعزولة: الكاشير يقتصر على صندوق الكاش اليومي فقط دون الفائض أو الخزائن الرئيسية
+      match /vaults/{vaultId} {
+        allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (
+          isSuperAdmin() ||
+          (canAccessStore(storeId) && (!isCashierRole() || isDailyCashVault(vaultId, resource.data)))
+        );
+        allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (
+          isSuperAdmin() ||
+          (canAccessStore(storeId) && (!isCashierRole() || isDailyCashVault(vaultId, request.resource.data)))
+        );
+        allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (
+          isSuperAdmin() ||
+          (canAccessStore(storeId) && (
+            !isCashierRole() ||
+            (
+              isDailyCashVault(vaultId, resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'storeId', 'shopId', 'type', 'isLocked', 'surplusWithdrawn'])
+            )
+          ))
+        );
+        allow delete: if isSuperAdmin() || canModifyStoreSettings(storeId);
+      }
+
+      match /{subcollection}/{docId} {
+        allow read: if canAccessStore(storeId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole();
+        allow write: if canModifyStoreSettings(storeId);
+      }
+    }
+
+    // 4. عقود الارتباط والمفاتيح الشبكية store_links (مقصورة حصراً على المستخدمين المصادقين وأطراف الارتباط أو السوبر أدمن)
+    match /store_links/{linkId} {
+      allow read: if isAuthenticated() && (
+        resource.data.get('sourceStore', '') == request.auth.uid ||
+        resource.data.get('targetEntity', '') == request.auth.uid ||
+        resource.data.get('supplierId', '') == request.auth.uid ||
+        resource.data.get('buyerId', '') == request.auth.uid ||
+        belongsToStore(resource.data) ||
+        canAccessStore(resource.data.get('sourceStore', '')) ||
+        canAccessStore(resource.data.get('targetEntity', '')) ||
+        canAccessStore(resource.data.get('supplierId', '')) ||
+        canAccessStore(resource.data.get('buyerId', ''))
+      );
+      allow create: if isAuthenticated() && (
+        request.resource.data.get('sourceStore', '') == request.auth.uid ||
+        request.resource.data.get('targetEntity', '') == request.auth.uid ||
+        request.resource.data.get('supplierId', '') == request.auth.uid ||
+        request.resource.data.get('buyerId', '') == request.auth.uid ||
+        belongsToStore(request.resource.data) ||
+        canAccessStore(request.resource.data.get('sourceStore', '')) ||
+        canAccessStore(request.resource.data.get('supplierId', ''))
+      );
+      allow update, delete: if isAuthenticated() && (
+        belongsToStore(resource.data) ||
+        canAccessStore(resource.data.get('sourceStore', '')) ||
+        canAccessStore(resource.data.get('targetEntity', '')) ||
+        canAccessStore(resource.data.get('supplierId', '')) ||
+        canAccessStore(resource.data.get('buyerId', ''))
+      );
+    }
+
+    // 4.1 سجلات العملاء والزبائن والتجار المرتبطين بالمتاجر (clients) - محمية ومقصورة على المصادقين والمالك أو السوبر أدمن
+    match /clients/{clientId} {
+      allow create: if isAuthenticated() && (
+        request.auth.uid == clientId ||
+        request.resource.data.get('userId', '') == request.auth.uid ||
+        belongsToStore(request.resource.data)
+      );
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        isOwnCustomerRecord(resource.data, clientId)
+      );
+      allow update, delete: if isAuthenticated() && (
+        request.auth.uid == clientId ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        belongsToStore(resource.data)
+      );
+    }
+
+    // 4.2 سجلات الموافقة على شروط الاستخدام ووثيقة الخصوصية (terms_consents) - مقصورة على المصادقين وصاحب الموافقة أو السوبر أدمن
+    match /terms_consents/{consentId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == consentId ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        belongsToStore(resource.data)
+      );
+      allow create: if isAuthenticated() && (
+        request.auth.uid == consentId ||
+        request.resource.data.get('userId', '') == request.auth.uid ||
+        belongsToStore(request.resource.data)
+      );
+      allow update, delete: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == consentId);
+    }
+
+    match /terms_consents_log/{logId} {
+      allow read: if isSuperAdmin() || (isAuthenticated() && resource.data.get('userId', '') == request.auth.uid);
+      allow create: if isAuthenticated() && (isSuperAdmin() || request.resource.data.get('userId', '') == request.auth.uid);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // 4.3 سجل قواعد بيانات المتاجر (store_db_registry) - خالٍ تماماً من أي تجاوز (|| true)
+    match /store_db_registry/{storeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        request.auth.uid == storeId ||
+        canAccessStore(storeId) ||
+        belongsToStore(request.resource.data)
+      );
+      allow update, delete: if isAuthenticated() && (
+        request.auth.uid == storeId ||
+        canAccessStore(storeId) ||
+        belongsToStore(resource.data)
+      );
+    }
+
+    match /settings/{settingId} {
+      allow read: if settingId == 'app_config' || settingId == 'global_system_config' || (
+        isAuthenticated() && (
+          request.auth.uid == settingId ||
+          canAccessStore(settingId) ||
+          (resource != null && belongsToStore(resource.data))
+        )
+      );
+      allow write: if isAuthenticated() && (
+        isSuperAdmin() ||
+        canModifyStoreSettings(settingId) ||
+        (request.resource != null && isStoreManagerOrOwner(request.resource.data))
+      );
+    }
+
+    // 4.4 ملفات متاجر الجملة والموردين (b2bStoreProfiles) - خالية تماماً من أي تجاوز (|| true)
+    match /b2bStoreProfiles/{profileId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        request.auth.uid == profileId ||
+        canAccessStore(profileId) ||
+        belongsToStore(request.resource.data)
+      );
+      allow update, delete: if isAuthenticated() && (
+        request.auth.uid == profileId ||
+        canAccessStore(profileId) ||
+        belongsToStore(resource.data)
+      );
+    }
+
+    // 5. ملفات المستخدمين الموحدة (Unified Users Identity Registry) - مغلقة أمام القراءة غير المصادقة ومحمية ضد تصعيد الصلاحيات وتعديل حسابات الآخرين
+    match /users/{userId} {
+      allow get: if isAuthenticated() && (
+        isSuperAdmin() ||
+        request.auth.uid == userId ||
+        belongsToStore(resource.data) ||
+        resource == null ||
+        resource.data.get('isOwner', false) == true ||
+        resource.data.get('shopName', '') != ''
+      );
+      allow list: if isAuthenticated() && (
+        isSuperAdmin() ||
+        request.auth.uid == userId ||
+        belongsToStore(resource.data) ||
+        resource.data.get('createdBy', '') == request.auth.uid ||
+        resource.data.get('createdByMerchantId', '') == request.auth.uid ||
+        (resource.data.get('isOwner', false) == true && resource.data.get('shopName', '') != '')
+      );
+      allow create: if isAuthenticated() && (
+        (
+          (
+            request.auth.uid == userId ||
+            belongsToStore(request.resource.data) ||
+            request.resource.data.get('createdBy', '') == request.auth.uid ||
+            request.resource.data.get('createdByMerchantId', '') == request.auth.uid ||
+            request.resource.data.get('wholesalerId', '') == request.auth.uid ||
+            request.resource.data.get('parentStoreId', '') == request.auth.uid ||
+            request.resource.data.get('role', '').lower() == 'customer'
+          ) &&
+          request.resource.data.get('isSuperAdmin', false) != true &&
+          request.resource.data.get('isDeveloper', false) != true &&
+          request.resource.data.get('superadmin', false) != true &&
+          request.resource.data.get('role', '') != 'superadmin' &&
+          request.resource.data.get('tierLevel', 4) != 0
+        ) ||
+        isSuperAdmin()
+      );
+      allow update: if (
+        isAuthenticated() && (
+          // المالك أو المدير يملك صلاحية تحديث حسابات متجره فقط (تم إغلاق ثغرة تحديث أي حساب عبر role == 'customer' أو تغيير ownerId)
+          (
+            (
+              isStoreManagerOrOwner(resource.data) ||
+              (
+                request.auth.uid == userId &&
+                resource.data.get('ownerId', '') == userId &&
+                request.resource.data.get('ownerId', '') == userId
+              )
+            ) &&
+            request.resource.data.get('isSuperAdmin', false) != true &&
+            request.resource.data.get('isDeveloper', false) != true &&
+            request.resource.data.get('superadmin', false) != true &&
+            request.resource.data.get('role', '') != 'superadmin' &&
+            request.resource.data.get('tierLevel', 4) != 0
+          ) ||
+          // السماح لأمين الصندوق في نفس المتجر بتحديث رصيد العهدة فقط لموظف زميل عند صرف سند عهدة
+          (
+            request.auth.uid != userId &&
+            belongsToStore(resource.data) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['custodyBalance', 'updatedAt'])
+          ) ||
+          // المستخدم العادي يحدث بياناته الشخصية فقط ولا يمكنه تعديل الدور أو المتجر أو الطبقة أو الراتب أو العهدة أو الصلاحيات أو الاشتراك
+          (
+            request.auth.uid == userId &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'role', 'tierLevel', 'ownerId', 'shopId', 'storeId', 'primaryStoreId', 'permissions',
+              'salary', 'custodyBalance', 'vipSubscriptionActive', 'isLifetime',
+              'subscriptionType', 'planTier', 'vipClientsLimit', 'subscriptionEndDate',
+              'superadmin', 'isSuperAdmin', 'isDeveloper'
+            ])
+          )
+        )
+      ) || isSuperAdmin();
+      allow delete: if !isProtectedMasterOwnerDoc(userId, resource.data) && (
+        isSuperAdmin() || (
+          isAuthenticated() &&
+          isStoreManagerOrOwner(resource.data) &&
+          request.auth.uid != userId
+        )
+      );
+
+      // عزل صارم لجهات الاتصال المطابقة لكل مستخدم (لا يطلع عليها أي تاجر أو مستخدم آخر)
+      match /private_contacts/{phoneHash} {
+        allow read, write: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
+      }
+
+      // خزنة مفاتيح التشفير المغلفة الخاصة بصاحب الحساب حصراً
+      match /private_keys/{keyId} {
+        allow read, write: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
+      }
+
+      // مزامنة الحالة الشخصية (القرآن الكريم وعلامات الوقف والأذكار) عبر جميع المتاجر المرتبطة بصاحب الحساب حصراً
+      match /personal_sync/{docId} {
+        allow read, write: if isSuperAdmin() || (isAuthenticated() &&
+          request.auth.uid == userId &&
+          docId is string && docId.size() <= 64 && docId.matches('^[a-zA-Z0-9_\\-]+$'));
+      }
+    }
+
+    // 6. عروض السوق المشتركة B2B وسعر التكلفة المعزول (يمنع تاجر التجزئة 4 والمواطن 5 من النشر في سوق الجملة للتجار)
+    match /marketOffers/{offerId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && (
+        isSuperAdmin() || (
+          getUserTierLevel() <= 3 && (
+            request.resource.data.storeId == request.auth.uid ||
+            canAccessStore(request.resource.data.storeId)
+          )
+        )
+      ) && hasNoCostFields(request.resource.data);
+      allow delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.storeId == request.auth.uid ||
+        canAccessStore(resource.data.storeId)
+      );
+    }
+
+    match /public_market_feed/{feedId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data)) && hasNoCostFields(request.resource.data);
+      allow delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    // 7. غرف الدردشة والرسائل المعزولة بين المحلات والمستخدمين (Strict Chat Isolation)
+    match /chats/{chatId} {
+      allow read, write: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource == null ||
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.storeId == request.auth.uid ||
+        (resource.data.participants != null && request.auth.uid in resource.data.participants) ||
+        (resource.data.participantIds != null && request.auth.uid in resource.data.participantIds) ||
+        (request.resource != null && (
+          request.resource.data.ownerId == request.auth.uid ||
+          request.resource.data.storeId == request.auth.uid ||
+          (request.resource.data.participants != null && request.auth.uid in request.resource.data.participants) ||
+          (request.resource.data.participantIds != null && request.auth.uid in request.resource.data.participantIds)
+        ))
+      );
+
+      match /messages/{msgId} {
+        allow read, write: if isAuthenticated() && (
+          isSuperAdmin() ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.storeId == request.auth.uid ||
+          (get(/databases/$(database)/documents/chats/$(chatId)).data.participants != null &&
+           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants) ||
+          (get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds != null &&
+           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds)
+        );
+      }
+    }
+
+    match /messages/{msgId} {
+      allow read, write: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource == null ||
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        canAccessStore(resource.data.senderId) ||
+        canAccessStore(resource.data.receiverId) ||
+        (request.resource != null && (
+          request.resource.data.senderId == request.auth.uid ||
+          request.resource.data.receiverId == request.auth.uid ||
+          canAccessStore(request.resource.data.senderId) ||
+          canAccessStore(request.resource.data.receiverId)
+        ))
+      );
+    }
+
+    match /chatGroups/{groupId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid ||
+        (resource.data.members != null && request.auth.uid in resource.data.members)
+      );
+    }
+
+    // 8. طلبات B2B بين التجار والمستوردين (محصنة لأطراف العلاقة والمالك والمشرف العام فقط)
+    match /relayed_b2b_orders/{orderId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.buyerId == request.auth.uid ||
+        request.resource.data.sellerId == request.auth.uid
+      );
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid
+      );
+    }
+
+    // 9. كتالوج باقات وأسعار الاتصالات وسداد الفواتير
+    match /telecom_packages_catalog/{packageId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+    }
+
+    // 10. ارتباطات B2B والكتالوج المفتوح للطلب الذاتي
+    match /shops/{shopId} {
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        request.auth.uid == shopId ||
+        canAccessStore(shopId) ||
+        (request.resource != null && request.resource.data.get('ownerId', '') == request.auth.uid)
+      );
+      allow get: if true;
+      allow list: if isAuthenticated();
+      allow update: if isSuperAdmin() || canModifyStoreSettings(shopId) || (resource != null && isStoreManagerOrOwner(resource.data));
+      allow delete: if !isProtectedMasterOwnerDoc(shopId, resource.data) && (isSuperAdmin() || isStoreOwnerOrSuperAdmin(shopId));
+
+      match /public_catalog/{docId} {
+        allow read: if isAuthenticated();
+        allow create, update: if (isSuperAdmin() || canManageInventoryFull(shopId)) && hasNoCostFields(request.resource.data);
+        allow delete: if isSuperAdmin() || canManageInventoryFull(shopId);
+      }
+
+      match /{subcollection}/{docId} {
+        allow read: if isSuperAdmin() || (canAccessStore(shopId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole());
+        allow write: if isSuperAdmin() || canModifyStoreSettings(shopId);
+      }
+    }
+
+    // 10.1 العروض والخصومات الترويجية العامة
+    match /deals/{dealId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(request.resource.data));
+    }
+
+    // 10.2 منظومة الطلب الذاتي المباشر وطلبات الوصول (Instant Self-Order Portal & Shop Access Requests)
+    match /shop_access_requests/{requestId} {
+      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        (canAccessStore(resource.data.shopId) && !isDeliveryCourierRole() && !isConsignmentOfficerRole()) ||
+        resource.data.requesterId == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.customerId == request.auth.uid
+      );
+      allow update, delete: if isSuperAdmin() || (isAuthenticated() && canModifyStoreSettings(resource.data.shopId));
+    }
+
+    // 10.3 تحصين حماية الطلبات (orders): عامل التوصيل يرى ويحدث حالة تسليم الطلبات المسندة إليه فقط، ومسؤول الأمانات ممنوع
+    match /orders/{orderId} {
+      allow create: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.customerId == request.auth.uid ||
+        request.resource.data.buyerId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow read: if isAuthenticated() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? isAssignedToCurrentCourier(resource.data)
+          : (
+              (!isEngineerRole() && belongsToStore(resource.data)) ||
+              resource.data.customerId == request.auth.uid ||
+              resource.data.buyerId == request.auth.uid ||
+              resource.data.userId == request.auth.uid
+            )
+        )
+      );
+      allow update: if isAuthenticated() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? (
+              isAssignedToCurrentCourier(resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                'total', 'totalAmount', 'items', 'price', 'ownerId', 'storeId', 'wholesalerId', 'retailerId', 'paymentType'
+              ])
+            )
+          : (
+              (!isEngineerRole() && belongsToStore(resource.data)) ||
+              resource.data.customerId == request.auth.uid ||
+              resource.data.buyerId == request.auth.uid ||
+              resource.data.userId == request.auth.uid
+            )
+        )
+      );
+      allow delete: if isSuperAdmin() || (isAuthenticated() && isStoreManagerOrOwner(resource.data));
+    }
+
+    // 10.4 المجموعات الرئيسية المعزولة لكل متجر (Top-Level Multi-Tenant Isolated Collections + 7-Role RBAC)
+    match /suppliers/{supplierId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isCashierRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data) || (isTreasuryRole() && belongsToStore(resource.data)));
+    }
+
+    // العمولات ومنظومة المكافآت
+    match /commissions/{commId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    // المبيعات والمرتجعات والفواتير (منع الكاشير من الحذف، منع المهندس/التوصيل/الأمانات، وتقييد متجر التجزئة بالمواطنين فقط)
+    match /invoices/{invoiceId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() &&
+                    !isRestrictedNonAccountingStaff() &&
+                    isAllowedForRetailTier(request.resource.data) &&
+                    hasValidNonNegativeFinancials(request.resource.data) &&
+                    (isSuperAdmin() || belongsToStore(request.resource.data)) &&
+                    (!('createdAt' in request.resource.data) || request.resource.data.createdAt <= request.time);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /sales/{saleId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() &&
+                    !isRestrictedNonAccountingStaff() &&
+                    isAllowedForRetailTier(request.resource.data) &&
+                    hasValidNonNegativeFinancials(request.resource.data) &&
+                    (isSuperAdmin() || belongsToStore(request.resource.data)) &&
+                    (!('createdAt' in request.resource.data) || request.resource.data.createdAt <= request.time);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /returns/{returnId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() &&
+                    hasValidNonNegativeFinancials(request.resource.data) &&
+                    (isSuperAdmin() || belongsToStore(request.resource.data)) &&
+                    (!('createdAt' in request.resource.data) || request.resource.data.createdAt <= request.time);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    // المعاملات والقيود المالية (محمية ضد المهندس، عامل التوصيل، ومسؤول الأمانات)
+    match /transactions/{txId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() &&
+                    hasValidNonNegativeFinancials(request.resource.data) &&
+                    (isSuperAdmin() || belongsToStore(request.resource.data)) &&
+                    (!('createdAt' in request.resource.data) || request.resource.data.createdAt <= request.time);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /balanceTransactions/{txId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (isSuperAdmin() || belongsToStore(resource.data) || resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // العملاء والزبائن (عزل صارم لكل متجر + تقييد موظفي متجر التجزئة بالمواطنين فقط)
+    match /customers/{customerId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        isOwnCustomerRecord(resource.data, customerId)
+      );
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && isAllowedForRetailTier(request.resource.data) && (isSuperAdmin() || belongsToStore(request.resource.data) || request.auth.uid == customerId);
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && isAllowedForRetailTier(request.resource.data) && (isSuperAdmin() || belongsToStore(resource.data) || request.auth.uid == customerId);
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    // المخازن والمنتجات (يُمنع أمين الصندوق والمهندس وعامل التوصيل ومسؤول الأمانات من تعديل المخزون، ويسمح للكاشير بخصم الكمية عند البيع دون تعديل التكلفة)
+    match /inventory/{productId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        isPublishedCatalogItem(resource.data)
+      );
+      allow create: if isAuthenticated() &&
+                    (isSuperAdmin() || (belongsToStore(request.resource.data) && (isStoreManagerOrOwner(request.resource.data) || isWarehouseRole()))) &&
+                    (!('stock' in request.resource.data) || request.resource.data.stock >= 0);
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        (
+          belongsToStore(resource.data) && (
+            isStoreManagerOrOwner(resource.data) ||
+            isWarehouseRole() ||
+            (
+              isCashierRole() &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                'cost', 'costPrice', 'purchasePrice', 'buyPrice', 'supplierCost', 'unitCost', 'lastCostPrice', 'averageCost'
+              ])
+            )
+          )
+        )
+      ) && (!('stock' in request.resource.data) || request.resource.data.stock >= 0);
+      allow delete: if isAuthenticated() && (isSuperAdmin() || (belongsToStore(resource.data) && (isStoreManagerOrOwner(resource.data) || isWarehouseRole())));
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        isPublishedCatalogItem(resource.data)
+      );
+      allow create: if isAuthenticated() &&
+                    (isSuperAdmin() || (belongsToStore(request.resource.data) && (isStoreManagerOrOwner(request.resource.data) || isWarehouseRole()))) &&
+                    (!('stock' in request.resource.data) || request.resource.data.stock >= 0);
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        (
+          belongsToStore(resource.data) && (
+            isStoreManagerOrOwner(resource.data) ||
+            isWarehouseRole() ||
+            (
+              isCashierRole() &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                'cost', 'costPrice', 'purchasePrice', 'buyPrice', 'supplierCost', 'unitCost', 'lastCostPrice', 'averageCost'
+              ])
+            )
+          )
+        )
+      ) && (!('stock' in request.resource.data) || request.resource.data.stock >= 0);
+      allow delete: if isAuthenticated() && (isSuperAdmin() || (belongsToStore(resource.data) && (isStoreManagerOrOwner(resource.data) || isWarehouseRole())));
+    }
+
+    // الفائض والعجز ومطابقة الدرج واليومية (سحب وتعديل الفائض حصري لمالك المحل الفعلي فقط — ممنوع على الكاشير وأمين الصندوق والمدير)
+    match /cash_drawer_reconciliations/{recId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        isStoreOwnerOrSuperAdmin(resource.data.get('storeCode', resource.data.get('storeId', resource.data.get('ownerId', ''))))
+      );
+    }
+
+    match /daily_shift_closes/{closeId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        isStoreOwnerOrSuperAdmin(resource.data.get('storeId', resource.data.get('ownerId', '')))
+      );
+    }
+
+    match /shortages/{shortageId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    // إعلانات المنتجات الهرمية B2B/B2C وباقات الإعلانات (هرم 0..5 + قفل تاجر التجزئة على المواطنين فقط)
+    match /b2b_product_ads/{adId} {
+      allow get: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        !('publisherTierLevel' in resource.data) ||
+        (
+          getUserTierLevel() > resource.data.get('publisherTierLevel', 0) &&
+          getUserTierLevel() in resource.data.get('allowedAudienceTiers', [5])
+        )
+      );
+      allow list: if isAuthenticated() && (isSuperAdmin() || request.query.limit <= 100);
+      allow create: if isAuthenticated() && isValidHierarchicalAd(request.resource.data) && (
+        isSuperAdmin() ||
+        (
+          belongsToStore(request.resource.data) &&
+          request.resource.data.get('publisherTierLevel', 4) >= getUserTierLevel()
+        )
+      );
+      allow update: if isAuthenticated() && isValidHierarchicalAd(request.resource.data) && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data)
+      );
+      allow delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    match /ads/{adId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    // قفل الحقول الحساسة لباقات الإعلانات والاشتراكات
+    match /b2b_ad_configs/{configId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || canAccessStore(configId));
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && canAccessStore(configId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['dailyAdsLimit', 'subscriptionExpiry', 'maxImagesPerAd', 'tier'])
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /b2bConnections/{connId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.supplierId == request.auth.uid ||
+        canAccessStore(resource.data.buyerId) ||
+        canAccessStore(resource.data.supplierId)
+      );
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.buyerId == request.auth.uid ||
+        request.resource.data.supplierId == request.auth.uid ||
+        canAccessStore(request.resource.data.buyerId) ||
+        canAccessStore(request.resource.data.supplierId)
+      );
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        canAccessStore(resource.data.buyerId) ||
+        canAccessStore(resource.data.supplierId)
+      );
+    }
+
+    match /wholesaleProducts/{productId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        (
+          resource.data.get('isActive', true) == true &&
+          resource.data.get('hidden', false) != true &&
+          (
+            resource.data.get('visibility', 'public') != 'linked_only' ||
+            hasActiveStoreLink(resource.data.get('wholesalerId', resource.data.get('ownerId', resource.data.get('supplierId', ''))))
+          )
+        )
+      );
+      allow create, update: if isAuthenticated() &&
+        (isSuperAdmin() || (getUserTierLevel() <= 3 && !isRestrictedNonAccountingStaff() && !isTreasuryRole() && (belongsToStore(request.resource.data) || (resource != null && belongsToStore(resource.data))))) &&
+        hasNoCostFields(request.resource.data);
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    match /unifiedB2bKeys/{keyId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid
+      );
+    }
+
+    match /b2bConnectionKeys/{keyId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid
+      );
+    }
+
+    match /b2b_connection_requests/{requestId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        canAccessStore(resource.data.senderStoreId) ||
+        canAccessStore(resource.data.targetSupplierId)
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        canAccessStore(resource.data.senderStoreId) ||
+        canAccessStore(resource.data.targetSupplierId)
+      );
+    }
+
+    // 11. كروت التفعيل الملكية (VIP Royal - pending_activations): يمنع الاستعراض الجماعي (list) للكروت غير المستخدمة، ويُسمح بالتحقق بالمفتاح المباشر فقط (get)
+    match /pending_activations/{actId} {
+      allow get: if isAuthenticated() && isValidId(actId) && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource == null ||
+        resource.data.get('usedBy', '') == request.auth.uid ||
+        resource.data.get('isUsed', false) == false
+      );
+      allow list: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.get('usedBy', '') == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        belongsToStore(request.resource.data) ||
+        isSuperAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        belongsToStore(resource.data) ||
+        isSuperAdmin()
+      );
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && (
+          belongsToStore(resource.data) ||
+          (
+            (resource.data.get('usedBy', '') == null || resource.data.get('usedBy', '') == '') &&
+            resource.data.get('isUsed', false) == false &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan', 'tier', 'durationDays', 'code', 'amount', 'storeId', 'ownerId'])
+          )
+        )
+      );
+    }
+
+    match /systemLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /system/{sysDoc} {
+      allow read: if sysDoc == 'app_version_config' || isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
+    match /gemini_keys/{keyId} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    match /reward_tickets/{ticketId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data) || resource.data.get('userId', '') == request.auth.uid);
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isSuperAdmin() || (isAuthenticated() && belongsToStore(resource.data));
+    }
+
+    match /held_invoices/{invoiceId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    // 11.5. الإشعارات الإدارية الخاصة بنفاد الحصص، تعليق العمليات، والتنبيهات الأمنية (admin_system_notifications)
+    match /admin_system_notifications/{notifId} {
+      allow create: if isSuperAdmin() || (
+        request.auth != null && (
+          request.resource.data.get('employeeId', '') == request.auth.uid ||
+          belongsToStore(request.resource.data)
+        )
+      );
+      allow read: if isSuperAdmin() || (
+        isAuthenticated() &&
+        canAccessStore(resource.data.get('shopId', '')) &&
+        !isStoreEmployee(resource.data.get('shopId', ''))
+      );
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // 12. بوابة الزبائن والمواطنين وأوامر الصيانة (معزولة تماماً لكل متجر؛ Store Pro يقرأ من customer_portal_summaries فقط)
+    match /maintenanceOrders/{orderId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource == null ||
+        resource.data.get('customerId', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid
+      );
+      allow create, update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        canWriteMaintenance(request.resource.data.get('storeId', request.resource.data.get('ownerId', '')))
+      );
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    match /storeMedia/{mediaId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (
+        isSuperAdmin() ||
+        canAccessStore(request.resource.data.storeId) ||
+        canAccessStore(request.resource.data.ownerId)
+      );
+    }
+
+    match /promo_videos/{videoId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+    }
+
+    match /reels/{reelId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+    }
+
+    match /calls/{callId} {
+      allow read, write: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource == null ||
+        resource.data.callerId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        belongsToStore(resource.data)
+      );
+    }
+
+    // الحراج العام المشترك
+    match /publicHaraj/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/store_db_registry/$(request.auth.uid))
+      );
+      allow update, delete: if isSuperAdmin() || (
+        isAuthenticated() && (
+          resource.data.authorId == request.auth.uid ||
+          resource.data.userId == request.auth.uid ||
+          resource.data.ownerId == request.auth.uid
+        )
+      );
+    }
+
+    // شبكة الحراج والمزادات العامة الموحدة
+    match /global_marketplace/{itemId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() || isSuperAdmin();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.store_id == request.auth.uid ||
+        resource.data.authorId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid
+      );
+    }
+
+    match /public_auctions/{auctionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() || isSuperAdmin();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.storeId == request.auth.uid ||
+        resource.data.authorId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid
+      );
+    }
+
+    match /auctions/{auctionId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        belongsToStore(request.resource.data)
+      );
+    }
+
+    match /bids/{bidId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // رموز التحقق عبر الهاتف (OTP)
+    match /verification_otps/{phone} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    // 11.6. بلاغات وأعطال النظام الفورية (system_bug_reports): مقصورة في القراءة والتعديل على المشرف العام وأصحاب البلاغ فقط
+    match /system_bug_reports/{reportId} {
+      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.employeeUid == request.auth.uid ||
+        belongsToStore(resource.data)
+      );
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // 12. المجموعات التشغيلية والمحاسبية المعزولة لكل متجر (محمية ضد المهندس، عامل التوصيل، ومسؤول الأمانات)
+    match /drawers/{drawerId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(resource.data) || belongsToStore(request.resource.data));
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /vaults/{vaultId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (
+        isSuperAdmin() ||
+        (
+          (belongsToStore(resource.data) || vaultId.matches('^' + request.auth.uid + '.*')) &&
+          (!isCashierRole() || isDailyCashVault(vaultId, resource.data))
+        )
+      );
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (
+        isSuperAdmin() ||
+        (
+          (belongsToStore(request.resource.data) || vaultId.matches('^' + request.auth.uid + '.*')) &&
+          (!isCashierRole() || isDailyCashVault(vaultId, request.resource.data))
+        )
+      );
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (
+        isSuperAdmin() ||
+        (
+          (belongsToStore(resource.data) || belongsToStore(request.resource.data)) &&
+          (
+            !isCashierRole() ||
+            (
+              isDailyCashVault(vaultId, resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'storeId', 'shopId', 'type', 'isLocked', 'surplusWithdrawn'])
+            )
+          )
+        )
+      );
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /activityLogs/{logId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /journalEntries/{entryId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /journal_entries/{entryId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /vouchers/{voucherId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    // فواتير الشراء وسجل أسعار التكلفة المعزول (Cost Price & Purchase Invoice Isolation: محجوب تماماً عن الكاشير والمهندس والتوصيل والأمانات)
+    match /purchases/{purchaseId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data) || (isTreasuryRole() && belongsToStore(resource.data)));
+      allow create: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(request.resource.data) || (isTreasuryRole() && belongsToStore(request.resource.data)));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /purchaseInvoices/{invoiceId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data) || (isTreasuryRole() && belongsToStore(resource.data)));
+      allow create: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(request.resource.data) || (isTreasuryRole() && belongsToStore(request.resource.data)));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /inventory_costs/{costId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data) || (isTreasuryRole() && belongsToStore(resource.data)));
+      allow create: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(request.resource.data));
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data) || request.auth.uid == employeeId);
+      allow create: if isAuthenticated() && isStoreManagerOrOwner(request.resource.data);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /payroll/{payrollId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && isStoreManagerOrOwner(request.resource.data);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /payroll_records/{recId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && isStoreManagerOrOwner(request.resource.data);
+      allow update, delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /bank_accounts/{accId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        (resource.data.get('isPublicForB2B', false) == true && hasActiveStoreLink(resource.data.get('ownerId', resource.data.get('storeId', ''))))
+      );
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /customBoxes/{boxId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /cart_drafts/{draftId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    match /blocked_customers/{blockId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    match /notifications/{notifId} {
+      function isMerchantOnlyNotif(d) {
+        return d != null && (
+          d.get('audience', '') == 'merchant' ||
+          d.get('channelId', '').matches('^ch_merchant_.*')
+        );
+      }
+      function isAddressedToCurrentUser(d) {
+        return d != null && (
+          d.get('userId', '') == request.auth.uid ||
+          d.get('receiverId', '') == request.auth.uid ||
+          d.get('recipientUid', '') == request.auth.uid ||
+          isOwnCustomerRecord(d, notifId) ||
+          (
+            d.get('customerPhone', '') != '' &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('phone', '') == d.get('customerPhone', '')
+          )
+        );
+      }
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        (!isMerchantOnlyNotif(resource.data) && (
+          resource.data.get('audience', '') == 'all' ||
+          isAddressedToCurrentUser(resource.data)
+        ))
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        (!isMerchantOnlyNotif(resource.data) && isAddressedToCurrentUser(resource.data))
+      );
+    }
+
+    match /networkOrders/{orderId} {
+      allow read: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole() ? isAssignedToCurrentCourier(resource.data) : belongsToStore(resource.data))
+      );
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? (
+              isAssignedToCurrentCourier(resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                'total', 'totalAmount', 'items', 'price', 'ownerId', 'storeId', 'wholesalerId', 'retailerId', 'paymentType'
+              ])
+            )
+          : belongsToStore(resource.data)
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /warehousePreps/{prepId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && !isEngineerRole() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create, update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isTreasuryRole() && (isSuperAdmin() || belongsToStore(request.resource.data) || (resource != null && belongsToStore(resource.data)));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /warehousePrepOrders/{prepId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && !isEngineerRole() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create, update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isTreasuryRole() && (isSuperAdmin() || belongsToStore(request.resource.data) || (resource != null && belongsToStore(resource.data)));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /returnShipments/{retId} {
+      allow read: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole() ? isAssignedToCurrentCourier(resource.data) : belongsToStore(resource.data))
+      );
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole() ? isAssignedToCurrentCourier(resource.data) : belongsToStore(resource.data))
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /b2b_return_invoices/{retId} {
+      allow read: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole() ? isAssignedToCurrentCourier(resource.data) : belongsToStore(resource.data))
+      );
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? (
+              isAssignedToCurrentCourier(resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['total', 'totalAmount', 'items', 'ownerId', 'storeId'])
+            )
+          : belongsToStore(resource.data)
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /b2b_returns/{retId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /custody_offices/{officeId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        canAccessStore(resource.data.ownerId)
+      );
+      allow create: if isAuthenticated() && !isEngineerRole() && !isDeliveryCourierRole() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        canAccessStore(request.resource.data.ownerId)
+      );
+      allow update: if isAuthenticated() && !isEngineerRole() && !isDeliveryCourierRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        canAccessStore(resource.data.ownerId)
+      );
+      allow delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        isStoreManagerOrOwner(resource.data)
+      );
+    }
+
+    match /self_orders/{orderId} {
+      allow create: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.customerId == request.auth.uid ||
+        request.resource.data.buyerId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow read: if isAuthenticated() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? isAssignedToCurrentCourier(resource.data)
+          : (
+              (!isEngineerRole() && belongsToStore(resource.data)) ||
+              resource.data.customerId == request.auth.uid ||
+              resource.data.buyerId == request.auth.uid ||
+              resource.data.userId == request.auth.uid
+            )
+        )
+      );
+      allow update: if isAuthenticated() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? (
+              isAssignedToCurrentCourier(resource.data) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['total', 'totalAmount', 'items', 'price', 'ownerId', 'shopId', 'storeId'])
+            )
+          : (!isEngineerRole() && belongsToStore(resource.data))
+        )
+      );
+      allow delete: if isSuperAdmin() || (isAuthenticated() && isStoreManagerOrOwner(resource.data));
+    }
+
+    // 12.5. دفتر الشيكات والأوراق التجارية المؤجلة، التوالف، وسوق الطلبات العامة وقطع الغيار والاقتراحات
+    match /cheques_and_notes/{noteId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    match /damaged_items/{itemId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+    }
+
+    match /open_market_demands/{demandId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid ||
+        canAccessStore(resource.data.createdBy) ||
+        canAccessStore(resource.data.ownerId) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'responses', 'offersCount', 'requestedQty', 'stats', 'status', 'updatedAt'])
+      );
+      allow delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.createdBy == request.auth.uid ||
+        canAccessStore(resource.data.createdBy) ||
+        canAccessStore(resource.data.ownerId)
+      );
+    }
+
+    match /product_suggestions/{suggestionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.createdBy == request.auth.uid ||
+        canAccessStore(resource.data.createdBy) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'upvotes', 'upvotedBy', 'status', 'updatedAt'])
+      );
+      allow delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.createdBy == request.auth.uid ||
+        canAccessStore(resource.data.createdBy)
+      );
+    }
+
+    match /hierarchical_price_alerts/{alertId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        request.resource.data.supplierId == request.auth.uid ||
+        canAccessStore(request.resource.data.supplierId)
+      );
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && (
+          resource.data.get('supplierId', '') == request.auth.uid ||
+          canAccessStore(resource.data.get('supplierId', ''))
+        )
+      );
+      allow delete: if isSuperAdmin() || (isAuthenticated() && canAccessStore(resource.data.supplierId));
+    }
+
+    // 12.6. مجموعات المحاسبة، الصناديق متعددة العملات، إقفال الورديات، والتدقيق المالي (محجوبة عن المهندس وعامل التوصيل ومسؤول الأمانات)
+    match /accounts/{accountId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /cash_desks/{deskId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /cash_desk_ledger/{entryId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /fx_variance_records/{recordId} {
+      allow read: if isAuthenticated() && !isRestrictedNonAccountingStaff() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && !isRestrictedNonAccountingStaff() && !isWarehouseRole() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /financialAuditLogs/{logId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /shiftCloses/{shiftId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update, delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /safes/{safeId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    match /financialIntegrityReports/{reportId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow create: if isAuthenticated() && (isSuperAdmin() || belongsToStore(request.resource.data));
+      allow update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isSuperAdmin() || isStoreManagerOrOwner(resource.data);
+    }
+
+    // 12.7. مجموعات الشرائح، الحجوزات، المستودعات، الأصول، التسويات، والعهد الفنية المعزولة لكل متجر
+    match /simCards/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /sim_inventory/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /simTransactions/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /bookings/{docId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.get('customerId', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.get('customerId', '') == request.auth.uid ||
+        request.resource.data.get('userId', '') == request.auth.uid
+      );
+      allow update: if isAuthenticated() && (isSuperAdmin() || belongsToStore(resource.data));
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    match /warehouses/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /warehouseStocks/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /fixedAssets/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /fixed_assets/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /costCenters/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /attendance/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /product_commission_rules/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /commission_records/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /bankReconciliations/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /adjustmentVouchers/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /customer_debts/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /customer_ledger/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /technician_custody/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /engineerTransactions/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /used_device_inspections/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /shift_closings/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /shift_sessions/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /rma_records/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /moneyTransfers/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /quick_outflow_presets/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /outflow_categories/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    match /asset_names/{docId} {
+      allow read: if isAuthenticated() && belongsToStore(resource.data);
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update: if isAuthenticated() && belongsToStore(resource.data);
+      allow delete: if isAuthenticated() && isStoreManagerOrOwner(resource.data);
+    }
+
+    // مجموعات بوابة الزبائن المواطنين (Store Pro Citizen App Collections - تتطلب مصادقة بالكامل)
+    match /quizzes/{quizId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update, delete: if isAuthenticated() && belongsToStore(resource.data);
+    }
+
+    match /phoneDoctorTips/{tipId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update, delete: if isAuthenticated() && belongsToStore(resource.data);
+    }
+
+    match /offers/{offerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && belongsToStore(request.resource.data);
+      allow update, delete: if isAuthenticated() && belongsToStore(resource.data);
+    }
+
+    match /leads/{leadId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource == null ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(request.resource.data) ||
+        request.resource.data.get('uid', '') == request.auth.uid
+      );
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    match /customer_quiz_attempts/{attemptId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /complaints/{complaintId} {
+      allow read: if isAuthenticated() && (belongsToStore(resource.data) || resource.data.get('leadUid', '') == request.auth.uid);
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && belongsToStore(resource.data);
+    }
+
+    match /referrals/{referralId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && (
+          belongsToStore(resource.data) ||
+          resource.data.get('referrerUid', '') == request.auth.uid
+        )
+      );
+      allow delete: if isAuthenticated() && belongsToStore(resource.data);
+    }
+
+    match /maintenance/{jobId} {
+      allow read: if isAuthenticated() && !isDeliveryCourierRole() && !isConsignmentOfficerRole() && (
+        isSuperAdmin() ||
+        belongsToStore(resource.data) ||
+        resource == null ||
+        resource.data.get('customerId', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() ||
+        canWriteMaintenance(request.resource.data.get('storeId', request.resource.data.get('ownerId', '')))
+      );
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() ||
+        canWriteMaintenance(resource.data.get('storeId', resource.data.get('ownerId', '')))
+      );
+      allow delete: if isAuthenticated() && (isSuperAdmin() || isStoreManagerOrOwner(resource.data));
+    }
+
+    // سجل تتبع الأرقام التسلسلية والباركود للجوالات وسلسلة الملكية والبلاغات المشتركة
+    match /phone_serial_registry/{serialId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && (
+          belongsToStore(resource.data) ||
+          resource.data.get('createdBy', '') == request.auth.uid ||
+          resource.data.get('ownerId', '') == request.auth.uid
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /phone_security_reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isSuperAdmin() || (
+        isAuthenticated() && (
+          belongsToStore(resource.data) ||
+          resource.data.get('createdBy', '') == request.auth.uid ||
+          resource.data.get('reporterUid', '') == request.auth.uid
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // سجل الإلغاء اللحظي للمحلات المحذوفة (قراءة بالمفتاح فقط ومنع سحب القائمة دون مصادقة)
+    match /deleted_shops/{shopId} {
+      allow get: if true;
+      allow list: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
+    // السندات الإلكترونية الموثّقة (للقراءة فقط - محمية ضد التلاعب والتعديل والحذف)
+    match /electronic_vouchers/{voucherId} {
+      allow get: if resource == null ||
+        isSuperAdmin() ||
+        (resource.data.get('direction', '') == 'merchant_to_customer' && resource.data.get('recipientPhone', '') != '') ||
+        (isAuthenticated() && (
+          resource.data.get('senderStoreId', '') == request.auth.uid ||
+          resource.data.get('recipientStoreId', '') == request.auth.uid ||
+          resource.data.get('recipientUid', '') == request.auth.uid ||
+          canAccessStore(resource.data.get('senderStoreId', '')) ||
+          canAccessStore(resource.data.get('recipientStoreId', ''))
+        ));
+      allow list: if isSuperAdmin() || (isAuthenticated() && (
+        resource.data.get('senderStoreId', '') == request.auth.uid ||
+        resource.data.get('recipientStoreId', '') == request.auth.uid ||
+        resource.data.get('recipientUid', '') == request.auth.uid ||
+        canAccessStore(resource.data.get('senderStoreId', '')) ||
+        canAccessStore(resource.data.get('recipientStoreId', '')) ||
+        (resource.data.get('direction', '') == 'merchant_to_customer' && resource.data.get('recipientPhone', '') != '')
+      ));
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('senderStoreId', '') != '' &&
+        request.resource.data.get('voucherNo', '') != '' &&
+        request.resource.data.get('integrityHash', '') != '' &&
+        request.resource.data.get('immutable', false) == true &&
+        request.resource.data.get('title', '').size() <= 160 &&
+        (canAccessStore(request.resource.data.get('senderStoreId', '')) || isSuperAdmin());
+      // ممنوع تعديل أي مبلغ أو صنف أو تاريخ أو بصمة أمان أو أطراف السند - يُسمح فقط بتحديث حالة المشاهدة أو إتمام المزامنة التلقائية
+      allow update: if
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'viewedAt', 'b2bAutoSynced', 'b2bSyncedAtMs']) &&
+        request.resource.data.get('integrityHash', '') == resource.data.get('integrityHash', '') &&
+        request.resource.data.get('immutable', true) == resource.data.get('immutable', true) &&
+        (
+          isSuperAdmin() ||
+          (isAuthenticated() && (
+            canAccessStore(resource.data.get('senderStoreId', '')) ||
+            canAccessStore(resource.data.get('recipientStoreId', '')) ||
+            resource.data.get('recipientUid', '') == request.auth.uid
+          )) ||
+          (resource.data.get('direction', '') == 'merchant_to_customer' &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'viewedAt']))
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    // سجل المزامنة التلقائية البينية بين التجار (Jam store <-> Jam store) - سجل قيد لمرة واحدة غير قابل للتعديل أو الحذف للمستخدمين
+    match /b2b_synced_vouchers/{syncKey} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.get('ownerId', '') == request.auth.uid ||
+        resource.data.get('recipientStoreId', '') == request.auth.uid ||
+        resource.data.get('senderStoreId', '') == request.auth.uid ||
+        canAccessStore(resource.data.get('ownerId', '')) ||
+        canAccessStore(resource.data.get('senderStoreId', ''))
+      );
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('syncKey', '') != '' &&
+        request.resource.data.get('voucherId', '') != '' &&
+        (
+          isSuperAdmin() ||
+          canAccessStore(request.resource.data.get('senderStoreId', '')) ||
+          canAccessStore(request.resource.data.get('ownerId', ''))
+        );
+      allow update: if false;
+      allow delete: if isSuperAdmin();
+    }
+
+    // 12.8 دليل مطابقة جهات الاتصال المشفر (SHA-256 phoneHash فقط — يُمنع الاستعراض الجماعي list لمنع سحب الأرقام)
+    match /storepro_contact_directory/{phoneHash} {
+      allow get: if isAuthenticated();
+      allow list: if isSuperAdmin();
+      allow create, update: if isAuthenticated() &&
+        request.resource.data.get('uid', '') == request.auth.uid &&
+        request.resource.data.get('phoneHash', '') == phoneHash &&
+        !request.resource.data.keys().hasAny(['phone', 'rawPhone', 'phoneNumber', 'mobile']);
+      allow delete: if isSuperAdmin() || (isAuthenticated() && resource.data.get('uid', '') == request.auth.uid);
+    }
+
+    // 12.9 حالة الاتصال اللحظية (متصل الآن / آخر ظهور) — استعلام فردي فقط (get) دون استعراض جماعي
+    match /storepro_presence/{uid} {
+      allow get: if isAuthenticated();
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == uid);
+    }
+
+    // 12.10 غرف الدردشة الخاصة المعزولة والمشفرة طرف لطرف بين جهات الاتصال (Store pro)
+    match /storepro_private_chats/{chatId} {
+      allow read: if isSuperAdmin() || (isAuthenticated() &&
+        resource.data.participants is list &&
+        resource.data.participants.size() == 2 &&
+        request.auth.uid in resource.data.participants);
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('chatId', '') == chatId &&
+        request.resource.data.participants is list &&
+        request.resource.data.participants.size() == 2 &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.participants[0] != request.resource.data.participants[1];
+      allow update: if isAuthenticated() &&
+        resource.data.participants is list &&
+        resource.data.participants.size() == 2 &&
+        request.auth.uid in resource.data.participants &&
+        request.resource.data.participants == resource.data.participants &&
+        request.resource.data.get('chatId', '') == resource.data.get('chatId', '');
+      allow delete: if isSuperAdmin();
+
+      match /messages/{msgId} {
+        allow read: if isSuperAdmin() || (isAuthenticated() &&
+          exists(/databases/$(database)/documents/storepro_private_chats/$(chatId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/storepro_private_chats/$(chatId)).data.participants);
+        allow create: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/storepro_private_chats/$(chatId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/storepro_private_chats/$(chatId)).data.participants &&
+          request.resource.data.get('chatId', '') == chatId &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          request.resource.data.get('recipientUid', '') in get(/databases/$(database)/documents/storepro_private_chats/$(chatId)).data.participants &&
+          request.resource.data.get('recipientUid', '') != request.auth.uid &&
+          request.resource.data.get('ciphertext', '') is string &&
+          request.resource.data.get('ciphertext', '').size() > 0 &&
+          request.resource.data.get('ciphertext', '').size() <= 16000 &&
+          request.resource.data.get('iv', '') is string &&
+          request.resource.data.get('iv', '').size() > 0 &&
+          request.resource.data.get('iv', '').size() <= 128 &&
+          request.resource.data.get('status', '') == 'sent' &&
+          !request.resource.data.keys().hasAny(['text', 'plaintext', 'message', 'body']);
+        // يُسمح فقط للمستقبل بترقية حالة الرسالة (وصلت / قُرئت) دون المساس بالنص المشفر
+        allow update: if isAuthenticated() &&
+          resource.data.get('recipientUid', '') == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveredAtMs', 'readAtMs']) &&
+          request.resource.data.get('status', '') in ['delivered', 'read'];
+        allow delete: if isSuperAdmin();
+      }
+    }
+
+    // 12.11 مزامنة بيانات الزبون عبر المتاجر المرتبطة (علامات المصحف، الختمة، الأذكار) ببصمة SHA-256 بدون أي أرقام خام
+    match /storepro_customer_sync/{phoneHash} {
+      allow get: if isAuthenticated() &&
+        phoneHash is string && phoneHash.size() >= 10 && phoneHash.size() <= 128 &&
+        phoneHash.matches('^[a-zA-Z0-9_\\-]+$');
+      allow list: if isSuperAdmin();
+      allow create: if isAuthenticated() &&
+        phoneHash is string && phoneHash.size() >= 10 && phoneHash.size() <= 128 &&
+        phoneHash.matches('^[a-zA-Z0-9_\\-]+$') &&
+        request.resource.data.get('uid', '') == request.auth.uid &&
+        !request.resource.data.keys().hasAny(['phone', 'rawPhone', 'phoneNumber', 'mobile', 'password', 'pin']);
+      allow update: if isAuthenticated() &&
+        phoneHash is string && phoneHash.size() >= 10 && phoneHash.size() <= 128 &&
+        phoneHash.matches('^[a-zA-Z0-9_\\-]+$') &&
+        (resource.data.get('uid', '') == request.auth.uid || request.resource.data.get('uid', '') == request.auth.uid) &&
+        !request.resource.data.keys().hasAny(['phone', 'rawPhone', 'phoneNumber', 'mobile', 'password', 'pin']);
+      allow delete: if isSuperAdmin() || (isAuthenticated() && resource.data.get('uid', '') == request.auth.uid);
+    }
+
+    // 12.12 منظومة مكاتب الأمانات ومراكز التوصيل (موافقة المالك الأعلى + إعدادات الرسوم + الطرود والإشعارات)
+    match /consignment_offices/{officeId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        resource.data.get('status', '') == 'approved' ||
+        matchesUserShopId(resource.data.get('createdByShopId', ''))
+      );
+      allow create: if isAuthenticated() &&
+        isValidId(officeId) &&
+        isValidConsignmentOffice(request.resource.data) &&
+        (
+          isSuperAdmin() ||
+          (
+            matchesUserShopId(request.resource.data.get('createdByShopId', '')) &&
+            request.resource.data.get('status', '') == 'pending' &&
+            request.resource.data.get('createdByRole', '') == 'merchant'
+          )
+        );
+      allow update: if isSuperAdmin() &&
+        isValidId(officeId) &&
+        isValidConsignmentOffice(request.resource.data);
+      allow delete: if isSuperAdmin() && isValidId(officeId);
+    }
+
+    match /shop_consignment_settings/{shopId} {
+      allow read: if isAuthenticated() && (isSuperAdmin() || matchesUserShopId(shopId));
+      allow create, update: if isAuthenticated() &&
+        isValidId(shopId) &&
+        isValidShopConsignmentSettings(request.resource.data) &&
+        request.resource.data.get('shopId', '') == shopId &&
+        (isSuperAdmin() || canModifyStoreSettings(shopId));
+      allow delete: if isSuperAdmin() && isValidId(shopId);
+    }
+
+    match /consignment_parcels/{parcelId} {
+      allow read: if isAuthenticated() && !isEngineerRole() && (
+        isSuperAdmin() ||
+        (isDeliveryCourierRole()
+          ? isAssignedToCurrentCourier(resource.data)
+          : matchesUserShopId(resource.data.get('shopId', ''))
+        ) ||
+        resource.data.get('customerUid', '') == request.auth.uid
+      );
+      allow create: if isAuthenticated() &&
+        !isEngineerRole() && !isDeliveryCourierRole() &&
+        isValidId(parcelId) &&
+        isValidConsignmentParcel(request.resource.data) &&
+        request.resource.data.get('status', '') == 'at_office' &&
+        (isSuperAdmin() || matchesUserShopId(request.resource.data.get('shopId', '')));
+      allow update: if isAuthenticated() &&
+        !isEngineerRole() &&
+        isValidId(parcelId) &&
+        isValidConsignmentParcel(request.resource.data) &&
+        (
+          isSuperAdmin() ||
+          (
+            (isDeliveryCourierRole()
+              ? isAssignedToCurrentCourier(resource.data)
+              : matchesUserShopId(resource.data.get('shopId', ''))
+            ) &&
+            request.resource.data.get('shopId', '') == resource.data.get('shopId', '') &&
+            resource.data.get('status', '') != 'delivered' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveredAt', 'deliveredByName', 'updatedAt']) &&
+            request.resource.data.get('status', '') == 'delivered'
+          )
+        );
+      allow delete: if isValidId(parcelId) && (isSuperAdmin() || (isAuthenticated() && isStoreManagerOrOwner(resource.data)));
+    }
+
+    // 12.1 ملخصات Store Pro المعزولة الخفيفة للزبائن بمفتاح (storeId + SHA-256 phoneHash)
+    // قراءة بالمفتاح المباشر فقط (get) لمنع تعداد الزبائن، وخالية تماماً من أسعار التكلفة والربح، والكتابة حصرية لموظفي المتجر المصرّح لهم
+    match /customer_portal_summaries/{summaryId} {
+      allow get: if isAuthenticated() &&
+        summaryId is string && summaryId.size() >= 66 && summaryId.size() <= 200 && summaryId.matches('^[a-zA-Z0-9_\\-]+$');
+      allow list: if isSuperAdmin() || (
+        isAuthenticated() &&
+        canAccessStore(resource.data.get('storeId', '')) &&
+        !isDeliveryCourierRole() &&
+        !isConsignmentOfficerRole()
+      );
+      allow create, update: if isAuthenticated() &&
+        summaryId is string && summaryId.size() >= 66 && summaryId.size() <= 200 && summaryId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        hasNoCostFields(request.resource.data) &&
+        request.resource.data.get('storeId', '') is string &&
+        request.resource.data.get('storeId', '').size() >= 1 &&
+        request.resource.data.get('storeId', '').size() <= 128 &&
+        request.resource.data.get('phoneHash', '') is string &&
+        request.resource.data.get('phoneHash', '').size() == 64 &&
+        summaryId == (request.resource.data.get('storeId', '') + '_' + request.resource.data.get('phoneHash', '')) &&
+        (
+          isSuperAdmin() || (
+            canAccessStore(request.resource.data.get('storeId', '')) &&
+            !isDeliveryCourierRole() &&
+            !isConsignmentOfficerRole()
+          )
+        );
+      allow delete: if summaryId is string && summaryId.size() <= 200 && (
+        isSuperAdmin() ||
+        (isAuthenticated() && canModifyStoreSettings(resource.data.get('storeId', '')))
+      );
+    }
+
+    // 12.2 طلبات حذف الحسابات العامة المتوافقة مع سياسة متجر Google Play (مهلة 30 يوماً)
+    // يُسمح بالإنشاء العام المحكوم بتحقق صارم من البنية والأطوال، وتُحصر القراءة والتعديل والحذف في الإدارة العليا فقط لحماية الخصوصية (PII Isolation)
+    function isValidAccountDeletionCreate(data) {
+      return data != null &&
+        data.keys().hasAll([
+          'requestCode', 'accountType', 'identifier', 'storeName', 'reason',
+          'acknowledgedPolicy', 'status', 'submittedByUid', 'targetCompletionDate', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requestCode', 'accountType', 'identifier', 'storeName', 'reason',
+          'acknowledgedPolicy', 'status', 'submittedByUid', 'targetCompletionDate', 'createdAt'
+        ]) &&
+        data.requestCode is string && data.requestCode.size() >= 6 && data.requestCode.size() <= 32 &&
+        data.requestCode.matches('^MEAS-DEL-[A-Z0-9]+$') &&
+        data.accountType in ['merchant', 'employee', 'customer'] &&
+        data.identifier is string && data.identifier.size() >= 4 && data.identifier.size() <= 120 &&
+        data.storeName is string && data.storeName.size() <= 120 &&
+        data.reason is string && data.reason.size() <= 500 &&
+        data.acknowledgedPolicy == true &&
+        data.status == 'pending' &&
+        data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+        data.targetCompletionDate is string && data.targetCompletionDate.size() >= 10 && data.targetCompletionDate.size() <= 64 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAccountDeletionUpdate(data) {
+      return data != null &&
+        data.status in ['pending', 'in_review', 'completed', 'rejected'] &&
+        (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 500)) &&
+        (!('processedAt' in data) || data.processedAt == request.time);
+    }
+
+    match /account_deletion_requests/{requestId} {
+      allow create: if isValidId(requestId) && isValidAccountDeletionCreate(request.resource.data);
+      allow get, list: if isSuperAdmin();
+      allow update: if isValidId(requestId) &&
+        isSuperAdmin() &&
+        isValidAccountDeletionUpdate(request.resource.data) &&
+        request.resource.data.requestCode == resource.data.requestCode &&
+        request.resource.data.accountType == resource.data.accountType &&
+        request.resource.data.identifier == resource.data.identifier &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNotes', 'processedAt']);
+      allow delete: if isValidId(requestId) && isSuperAdmin();
+    }
+
+    // 13. الصلاحيات الكاملة للأدمن المشرف العام
+    match /{document=**} {
+      allow read, write: if isSuperAdmin();
+    }
+  }
+}

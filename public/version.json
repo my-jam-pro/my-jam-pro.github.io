@@ -1,0 +1,11 @@
+{
+  "version": "1.2.0",
+  "bundleUrl": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist.zip",
+  "customerBundleUrl": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist-store-pro.zip",
+  "forceFullInstall": false,
+  "releaseNotes": "الإصدار 1.2.0 — توحيد وتنظيم قسم المحاسبة (اليومية السريعة للكاشير + المحاسبة المتقدمة للمدير)، حذف التكرارات والزر العائم، إصلاح ازدواجية تحديث الخزائن، والتحصين الأمني والمحاسبي الشامل.",
+  "apkUrl": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store.apk",
+  "customerApkUrl": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Store-Pro.apk",
+  "exeUrl": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store-Setup.exe",
+  "updatedAt": "2026-12-20T23:59:00Z"
+}

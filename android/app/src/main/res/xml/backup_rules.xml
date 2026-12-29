@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Include local databases and shared preferences -->
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <!-- Include external documents JAM_System_Vault to survive clear data and reinstallation -->
+    <include domain="external" path="JAM_System_Vault" />
+    <include domain="file" path="." />
+    <!-- Exclude volatile caches -->
+    <exclude domain="root" path="cache" />
+</full-backup-content>

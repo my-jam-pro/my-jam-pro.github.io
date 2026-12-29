@@ -1,0 +1,17 @@
+{
+  "version": "1.2.4",
+  "buildName": "1.2.4 - التحديث الهوائي السريع وإصلاح شاشة الزبائن (JAM OTA v1.2.4)",
+  "versionCodeBase": 5400,
+  "minSupportedVersion": "1.0.5",
+  "forceUpdate": false,
+  "forceFullInstall": false,
+  "notifyClients": true,
+  "releaseNotes": "الإصدار 1.2.4 (تحديث هوائي فوري OTA) — إصلاح خطأ شاشة الزبائن (Smartphone)، تفعيل شارة التحقق من التحديث الهوائي المباشر على واجهة تسجيل الدخول، وتحسين سرعة تحميل التطبيق والواجهة.",
+  "repoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io.git",
+  "releasesRepoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io",
+  "downloads": {
+    "merchantApk": "https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Jam-Store.apk",
+    "customerApk": "https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Store-Pro.apk",
+    "desktopExe": "https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Jam-Store-Setup.exe"
+  }
+}
