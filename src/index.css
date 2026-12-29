@@ -1,0 +1,1176 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@200;300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Outfit", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.125rem;
+  --text-4xl: 2.625rem;
+  --text-5xl: 3.5rem;
+  --text-6xl: 4.5rem;
+
+  --color-navy-900: var(--navy-900);
+  --color-navy-950: var(--navy-950);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-app-bg: var(--app-bg);
+  --color-card-bg: var(--card-bg);
+  --color-smoke-white: var(--smoke-white);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-icon: var(--sidebar-icon);
+  --color-header-bg: var(--header-bg);
+  --color-success: #10b981;
+  --color-warning: #E5B83B;
+  --color-danger: #ef4444;
+
+  /* Lightened, balanced Royal Gold & Deep Navy Identity */
+  --color-royal-gold: #DEB238;
+  --color-deep-navy: #001f3f;
+  --color-gold-glow: #F2C94C;
+
+  /* Lighter, brighter, pleasant gold/amber/yellow scale across the project */
+  --color-amber-300: #F6D365;
+  --color-amber-400: #F2C94C;
+  --color-amber-500: #DEB238;
+  --color-amber-600: #C59B27;
+  --color-yellow-300: #F8DC7A;
+  --color-yellow-400: #F2C94C;
+  --color-yellow-500: #DEB238;
+
+  /* Override default grays with hex for high contrast */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #6b7280;
+  --color-gray-500: #4b5563;
+  --color-gray-600: #374151;
+  --color-gray-700: #1f2937;
+  --color-gray-800: #111827;
+  --color-gray-900: #020617;
+
+  --color-blue-50: #eff6ff;
+  --color-blue-100: #dbeafe;
+  --color-blue-400: #60a5fa;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+
+  --color-purple-100: #f3e8ff;
+  --color-purple-600: #9333ea;
+
+  --animate-marquee: marquee 30s linear infinite;
+  --animate-scan: scan 2s linear infinite;
+
+  @keyframes marquee {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+  }
+
+  @keyframes scan {
+    0% { top: 0; }
+    50% { top: 100%; }
+    100% { top: 0; }
+  }
+}
+
+/* Standard White Accounting Theme (Default Light Mode) */
+:root,
+html.theme-standard-white {
+  --navy-950: #F8FAFC;
+  --navy-900: #FFFFFF;
+  --navy-800: #E2E8F0;
+  --navy-700: #CBD5E1;
+  --app-bg: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --smoke-white: #FFFFFF;
+  --brand-primary: #D4A72C;
+  --brand-secondary: #B88917;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-text: #0F172A;
+  --sidebar-icon: #D4A72C;
+  --header-bg: #0F172A;
+  --clock-text: #0F172A;
+  --report-bar-bg: #F1F5F9;
+  --report-bar-text: #0F172A;
+  --input-text: #0F172A;
+  --input-bg: #FFFFFF;
+  --input-border: #CBD5E1;
+  --base-font-size: 13.5px;
+  --card-opacity: 1;
+  --font-heading: "Outfit", "Cairo", sans-serif;
+  --heading-color: #0F172A;
+  --invoice-bg: #FFFFFF;
+  --invoice-border: #CBD5E1;
+  --invoice-title: #0F172A;
+  --invoice-text: #1E293B;
+  --voucher-bg: #FFFFFF;
+  --drawer-bg: #FFFFFF;
+}
+
+html.theme-classic-warm {
+  --navy-950: #FAF7F0;
+  --navy-900: #FFFFFF;
+  --navy-800: #E5DEC9;
+  --navy-700: #D4CBB3;
+  --app-bg: #FAF7F0;
+  --card-bg: #FFFFFF;
+  --smoke-white: #FAF7F0;
+  --brand-primary: #D4A72C;
+  --brand-secondary: #B88917;
+  --sidebar-bg: #FFFDF9;
+  --sidebar-text: #1E293B;
+  --sidebar-icon: #D4A72C;
+  --header-bg: #0F172A;
+  --clock-text: #1E293B;
+  --report-bar-bg: #F3EFE6;
+  --report-bar-text: #1E293B;
+  --input-text: #0F172A;
+  --input-bg: #FFFFFF;
+  --input-border: #D4CBB3;
+  --heading-color: #1E293B;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --base-font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --base-font-size: 15.5px;
+  }
+}
+
+.dark,
+html.theme-luxury-dark {
+  --navy-950: #0B0F17;
+  --navy-900: #151C28;
+  --navy-800: #1E293B;
+  --navy-700: #334155;
+  --app-bg: #0B0F17;
+  --card-bg: #151C28;
+  --smoke-white: #0B0F17;
+  --brand-primary: #E5B83B;
+  --brand-secondary: #F2C94C;
+  --sidebar-bg: #0B1120;
+  --sidebar-text: #F8FAFC;
+  --sidebar-icon: #E5B83B;
+  --header-bg: #0B1120;
+  --clock-text: #F8FAFC;
+  --report-bar-bg: #151C28;
+  --report-bar-text: #F8FAFC;
+  --input-text: #FFFFFF;
+  --input-bg: #0F172A;
+  --input-border: #334155;
+  --heading-color: #F8FAFC;
+}
+
+  /* Fallback for html2canvas to avoid modern color parsing errors like oklab */
+  .bg-brand-primary-light { background-color: rgba(79, 70, 229, 0.1); }
+  .bg-success-light { background-color: rgba(16, 185, 129, 0.1); }
+  .bg-danger-light { background-color: rgba(239, 68, 68, 0.1); }
+  .bg-warning-light { background-color: rgba(245, 158, 11, 0.1); }
+
+@layer base {
+  * {
+    -webkit-text-size-adjust: none !important;
+    text-size-adjust: none !important;
+  }
+
+  html {
+    font-size: var(--base-font-size, 12px);
+    scroll-behavior: smooth;
+    height: auto;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+    user-select: none; /* Disable text selection for desktop feel */
+    -webkit-user-select: none;
+  }
+
+  body {
+    @apply bg-app-bg text-gray-900 font-sans antialiased;
+    direction: rtl;
+    height: auto;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y pan-x pinch-zoom;
+  }
+
+  /* Enable smooth, fluid mobile & desktop scrolling across the app & customer portal without nested scroll traps */
+  body:has(#quick-order-portal-root),
+  body.quick-order-active,
+  .jam-app-shell {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    height: auto !important;
+    min-height: 100dvh !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading) !important;
+    color: var(--heading-color, inherit);
+    letter-spacing: -0.02em;
+  }
+  
+  .text-xs {
+    font-size: 0.85rem !important; /* Larger than default 0.75rem */
+  }
+
+  .text-\[10px\] {
+    font-size: 0.75rem !important;
+  }
+  
+  .dark body {
+    @apply bg-app-bg text-white font-sans antialiased;
+  }
+}
+
+@layer components {
+  .bounce-hover {
+    @apply transition-transform duration-200 hover:scale-105 active:scale-95;
+  }
+  
+  .card-glass {
+    @apply bg-card-bg dark:bg-card-bg border border-gray-200 dark:border-white/5 shadow-xl shadow-black/5 rounded-[2rem] transition-all duration-500 overflow-hidden relative;
+    opacity: var(--card-opacity);
+  }
+
+  .dark .card-glass {
+    @apply bg-card-bg border-white/5 shadow-[0_20px_50px_rgba(0,0,0,0.3)];
+  }
+
+  .card-glass:hover {
+    @apply shadow-[0_25px_60px_rgba(0,0,0,0.08)] -translate-y-1.5 border-brand-primary/30 scale-[1.005];
+  }
+
+  .dark .card-glass:hover {
+    @apply shadow-[0_25px_60px_rgba(0,0,0,0.4)] border-brand-primary/20;
+  }
+
+  /* Page Specific Light Themes */
+  .light-accounting {
+    background-color: #ffffff !important;
+    background-image: 
+      linear-gradient(rgba(229, 231, 235, 0.5) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(229, 231, 235, 0.5) 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: #1a202c !important;
+  }
+
+  .light-customers {
+    background-color: #f0fdf4 !important; /* Pastel Green */
+    color: #166534 !important;
+  }
+  
+  .light-suppliers {
+    background-color: #eff6ff !important; /* Pastel Blue */
+    color: #1e40af !important;
+  }
+
+  .light-chats {
+    background-color: #fffaf0 !important; /* Pastel Orange/Cream */
+    color: #9a3412 !important;
+  }
+
+  /* Force light mode text colors for these sections */
+  html:not(.dark) .light-accounting *,
+  html:not(.dark) .light-customers *,
+  html:not(.dark) .light-suppliers *,
+  html:not(.dark) .light-chats * {
+    color: inherit;
+  }
+
+  html:not(.dark) .card-glass {
+    @apply bg-white border-gray-200 shadow-lg;
+  }
+
+  /* Numbers Monospace */
+  .num-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+    letter-spacing: -0.05em;
+  }
+
+  /* Metallic Neumorphism Card */
+  .card-metallic {
+    background: linear-gradient(145deg, #e6e6e6, #ffffff);
+    border: 1px solid #d1d5db;
+    box-shadow: 6px 6px 12px #cacaca, -6px -6px 12px #ffffff;
+    border-radius: 2rem;
+    transition: all 0.3s ease;
+  }
+
+  .dark .card-metallic {
+    background: linear-gradient(145deg, #0f172a, #1e293b);
+    border: 1px solid #1e293b;
+    box-shadow: 6px 6px 12px #020617, -6px -6px 12px #1e293b;
+  }
+
+  /* Metallic Copper Button */
+  .btn-metallic-copper {
+    background: linear-gradient(180deg, #b87333 0%, #cd7f32 50%, #8b4513 100%);
+    color: white;
+    font-weight: 900;
+    box-shadow: 
+      0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+      0 2px 4px -1px rgba(0, 0, 0, 0.06),
+      inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    border: 1px solid #8b4513;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-metallic-copper::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+    transition: 0.5s;
+  }
+
+  .btn-metallic-copper:hover::after {
+    left: 100%;
+    transition: 0.5s;
+  }
+
+  /* Metallic Cobalt Button */
+  .btn-metallic-cobalt {
+    background: linear-gradient(180deg, #0047ab 0%, #002366 50%, #001233 100%);
+    color: white;
+    font-weight: 900;
+    box-shadow: 
+      0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+      0 2px 4px -1px rgba(0, 0, 0, 0.06),
+      inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    border: 1px solid #001233;
+  }
+
+  .btn-primary {
+    @apply px-8 py-5 bg-navy-950 text-brand-primary rounded-2xl font-black shadow-lg transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed text-2xl;
+    border: 4px solid var(--brand-primary) !important;
+    box-shadow: 0 6px 0px rgba(0, 0, 0, 0.45) !important;
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(3px) !important;
+    box-shadow: 0 3px 0px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .btn-secondary {
+    @apply px-8 py-5 bg-white text-navy-900 rounded-2xl font-black hover:bg-gray-100 transition-all flex items-center justify-center gap-3 shadow-md;
+    border: 4px solid var(--input-border) !important;
+    box-shadow: 0 6px 0px rgba(0, 0, 0, 0.3) !important;
+  }
+  .btn-secondary:active:not(:disabled) {
+    transform: translateY(3px) !important;
+    box-shadow: 0 3px 0px rgba(0, 0, 0, 0.3) !important;
+  }
+
+  .input-field {
+    @apply w-full p-6 py-4 rounded-[2.5rem] outline-none focus:ring-8 focus:ring-brand-primary/10 transition-all placeholder:text-gray-500 font-black text-xl;
+    color: var(--input-text);
+    background-color: var(--input-bg);
+    border: 4px solid var(--input-border);
+  }
+
+  .label-field {
+    @apply text-xl font-black text-navy-950 dark:text-gray-100 mb-4 block uppercase tracking-[0.2em];
+  }
+
+  .marquee-container {
+    @apply overflow-hidden whitespace-nowrap bg-navy-900 text-brand-primary py-2 font-bold text-sm border-y border-brand-primary/20 flex items-center;
+  }
+
+  .marquee-content {
+    @apply inline-block animate-marquee min-w-full;
+  }
+
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(79, 70, 229, 0.2) transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-brand-primary/20 rounded-full;
+  }
+
+  .drag-region {
+    -webkit-app-region: drag;
+  }
+
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  /* 🔩 الأزرار العريضة والصلبة مع ارتداد ميكانيكي لجميع الأجهزة وتمنع التداخل (Chunky 3D Tactile Buttons) */
+  .btn-thick,
+  button:not([class*="p-1"]):not([class*="p-0.5"]):not(.close-btn):not([class*="w-6"]):not([class*="h-6"]):not([class*="w-8"]):not([class*="h-8"]):not([class*="w-10"]):not([class*="h-10"]):not([class*="absolute"]):not([class*="toggle-sidebar-btn"]) {
+    border-width: 4px !important;
+    border-style: solid !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.02em !important;
+    text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.1) !important;
+    box-shadow: 0 5px 0px rgba(0,0,0,0.3) !important;
+    transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in-out !important;
+  }
+  .btn-thick:active:not(:disabled),
+  button:not([class*="p-1"]):not([class*="p-0.5"]):not(.close-btn):not([class*="w-6"]):not([class*="h-6"]):not([class*="w-8"]):not([class*="h-8"]):not([class*="w-10"]):not([class*="h-10"]):not([class*="absolute"]):not([class*="toggle-sidebar-btn"]):active:not(:disabled) {
+    transform: translateY(3px) !important;
+    box-shadow: 0 2px 0px rgba(0,0,0,0.4) !important;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-navy-900;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-brand-primary/30 rounded-full hover:bg-brand-primary/50 transition-colors;
+}
+
+
+.dark ::-webkit-scrollbar-thumb {
+  @apply bg-brand-primary/20 hover:bg-brand-primary/40;
+}
+
+.fake-fullscreen,
+.jam-app-shell.jam-fake-fullscreen-scroll {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  z-index: 9999 !important;
+  margin: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: clip !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y pan-x pinch-zoom !important;
+  overscroll-behavior-y: contain !important;
+  background: var(--app-bg) !important;
+}
+
+/* Native Browser Fullscreen Scroll Unlock (Mobile & Desktop Chrome/Edge/Firefox/Safari) */
+html:fullscreen,
+html:-webkit-full-screen,
+html:-moz-full-screen,
+body:fullscreen,
+body:-webkit-full-screen,
+body:-moz-full-screen {
+  overflow-y: auto !important;
+  overflow-x: clip !important;
+  height: 100% !important;
+  min-height: 100dvh !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y pan-x pinch-zoom !important;
+  background: var(--app-bg) !important;
+}
+
+/* ==========================================================================
+   PER-USER ISOLATED THEME ENGINE (STANDARD WHITE / CLASSIC WARM / LUXURY DARK)
+   ========================================================================== */
+
+/* Top Unified Header Bar Protection: Never turn blank white */
+#jam-luxury-unified-header {
+  background: linear-gradient(180deg, #0B1120 0%, #0F172A 100%) !important;
+  border-bottom: 1px solid rgba(229, 184, 59, 0.35) !important;
+  color: #F8FAFC !important;
+}
+
+/* 1. STANDARD WHITE THEME (الثيم العادي الأبيض القياسي - مثل كل البرامج المحاسبية) */
+html:not(.dark) {
+  --heading-color: #0F172A !important;
+  color-scheme: light;
+}
+
+html:not(.dark) body:not(.login-ui-frozen):not(.market-ui-frozen):not(.customers-ui-frozen) {
+  color: #0F172A !important;
+  background-color: var(--app-bg, #F8FAFC) !important;
+  font-weight: 700 !important;
+}
+
+html:not(.dark) main:not(.login-ui-frozen):not(.market-ui-frozen):not(.customers-ui-frozen) {
+  background-color: var(--app-bg, #F8FAFC) !important;
+  color: #0F172A !important;
+}
+
+/* Clean White Cards, Invoices, Vouchers (السندات), and Cash Drawers (الأدراج) in Standard White Theme */
+html:not(.dark) .card-glass:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *),
+html:not(.dark) .glass-kpi:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *),
+html:not(.dark) .card-metallic:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border: 1.5px solid #CBD5E1 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+  color: #0F172A !important;
+}
+
+/* High-contrast dark slate typography inside white cards, invoices, vouchers, and drawers */
+html:not(.dark) .card-glass:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) *:not(button):not(button *):not(input):not(select):not(textarea):not(option):not(.no-override):not([class*="text-emerald"]):not([class*="text-green"]):not([class*="text-red"]):not([class*="text-rose"]):not([class*="text-amber"]):not([class*="text-yellow"]):not([class*="text-blue"]):not([class*="text-sky"]):not([class*="text-indigo"]):not([class*="text-brand"]):not([class*="text-purple"]):not([class*="text-teal"]):not([class*="text-cyan"]):not([class*="text-orange"]):not([class*="bg-"] *) {
+  color: #0F172A !important;
+}
+
+/* Convert dark surface containers inside main content to crisp white/light-slate in Standard White Mode (excluding top header, modals backdrop, and buttons) */
+html:not(.dark) main [class*="bg-slate-950"]:not(button):not(#jam-luxury-unified-header *),
+html:not(.dark) main [class*="bg-slate-900"]:not(button):not(#jam-luxury-unified-header *),
+html:not(.dark) main [class*="bg-navy-900"]:not(button),
+html:not(.dark) main [class*="bg-navy-950"]:not(button),
+html:not(.dark) main [class*="bg-navy-800"]:not(button),
+html:not(.dark) main [class*="bg-[#0"]:not(button),
+html:not(.dark) main [class*="bg-[#1"]:not(button) {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+/* Secondary inner panels/drawers/vouchers in Standard White Mode */
+html:not(.dark) main [class*="bg-slate-800"]:not(button),
+html:not(.dark) main [class*="bg-white/5"]:not(button),
+html:not(.dark) main [class*="bg-white/10"]:not(button) {
+  background-color: #F8FAFC !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+/* Ensure white containers stay pure white with clean slate borders */
+html:not(.dark) main .bg-white:not(button):not(input):not(select):not(textarea) {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+}
+
+/* Tables, Invoices, Vouchers, and Statements in Standard White Mode */
+html:not(.dark) table:not(.login-ui-frozen *):not(.market-ui-frozen *) {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+
+html:not(.dark) thead:not(.login-ui-frozen *):not(.market-ui-frozen *),
+html:not(.dark) th:not(.login-ui-frozen *):not(.market-ui-frozen *) {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+  font-weight: 900 !important;
+}
+
+html:not(.dark) td:not(.login-ui-frozen *):not(.market-ui-frozen *) {
+  color: #1E293B !important;
+  border-color: #E2E8F0 !important;
+  font-weight: 700 !important;
+}
+
+/* Convert text-white inside main workspace (when not inside a colored button/badge) to dark slate in Standard White Mode */
+html:not(.dark) main .text-white:not(button):not(button *):not(.btn-primary):not(.btn-primary *):not([class*="bg-emerald"] *):not([class*="bg-green"] *):not([class*="bg-blue"] *):not([class*="bg-red"] *):not([class*="bg-rose"] *):not([class*="bg-amber"] *):not([class*="bg-indigo"] *):not([class*="bg-purple"] *):not([class*="bg-teal"] *):not([class*="bg-cyan"] *):not([class*="bg-orange"] *):not([class*="bg-brand"] *) {
+  color: #0F172A !important;
+}
+
+/* Crisp readable gray and slate text scales in Standard White Mode */
+html:not(.dark) main .text-gray-500,
+html:not(.dark) main .text-slate-500 {
+  color: #475569 !important;
+}
+
+html:not(.dark) main .text-gray-400,
+html:not(.dark) main .text-slate-400 {
+  color: #334155 !important;
+}
+
+html:not(.dark) main .text-gray-300,
+html:not(.dark) main .text-slate-300,
+html:not(.dark) main .text-gray-200,
+html:not(.dark) main .text-slate-200,
+html:not(.dark) main .text-gray-100,
+html:not(.dark) main .text-slate-100 {
+  color: #1E293B !important;
+}
+
+/* Harmonized Amber/Gold text in Standard White Mode so it is readable on white pages */
+html:not(.dark) main .text-amber-300:not(button *),
+html:not(.dark) main .text-amber-400:not(button *),
+html:not(.dark) main .text-yellow-300:not(button *),
+html:not(.dark) main .text-yellow-400:not(button *) {
+  color: #B47B09 !important;
+}
+
+html:not(.dark) main .text-brand-primary:not(button *) {
+  color: #B88917 !important;
+}
+
+/* Borders in Standard White Mode */
+html:not(.dark) main .border-white\/5,
+html:not(.dark) main .border-white\/10,
+html:not(.dark) main .border-white\/20,
+html:not(.dark) main .border-slate-800,
+html:not(.dark) main .border-slate-700 {
+  border-color: #CBD5E1 !important;
+}
+
+/* Preserve white text inside colored action buttons and badges in Standard White Mode */
+html:not(.dark) .btn-primary,
+html:not(.dark) .btn-primary *,
+html:not(.dark) .btn-metallic-copper,
+html:not(.dark) .btn-metallic-copper *,
+html:not(.dark) .btn-metallic-cobalt,
+html:not(.dark) .btn-metallic-cobalt *,
+html:not(.dark) .bg-green-600 *,
+html:not(.dark) .bg-emerald-600 *,
+html:not(.dark) .bg-red-600 *,
+html:not(.dark) .bg-rose-600 *,
+html:not(.dark) .bg-blue-600 *,
+html:not(.dark) .bg-amber-600 *,
+html:not(.dark) .bg-indigo-600 *,
+html:not(.dark) .bg-orange-600 *,
+html:not(.dark) .bg-brand-primary * {
+  color: #FFFFFF !important;
+}
+
+html:not(.dark) ::-webkit-scrollbar-track {
+  background-color: #F1F5F9;
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background-color: #94A3B8;
+}
+
+/* Clean Input, Select, and Textarea styling in Standard White Mode */
+html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html:not(.dark) select,
+html:not(.dark) textarea {
+  color: #0F172A !important;
+  background-color: #FFFFFF !important;
+  border: 1.5px solid #CBD5E1 !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+html:not(.dark) input:focus,
+html:not(.dark) select:focus,
+html:not(.dark) textarea:focus {
+  border-color: #DEB238 !important;
+  box-shadow: 0 0 0 3px rgba(222, 178, 56, 0.18) !important;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Dark Mode Input Styling with Lightened Gold Border */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  color: #FFFFFF !important;
+  background-color: #0F172A !important;
+  border: 1.5px solid rgba(229, 184, 59, 0.55) !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus {
+  border-color: #F2C94C !important;
+  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.2) !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+/* stop visual layout shifting or geometry animations on spacing properties */
+* {
+  transition-property: background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, filter, backdrop-filter !important;
+}
+
+/* 2. LUXURY DARK THEME: Balanced Dark Slate/Espresso with Light Gold Accents */
+.dark body:not(.login-ui-frozen):not(.market-ui-frozen):not(.customers-ui-frozen), 
+.dark .bg-app-bg:not(.login-ui-frozen):not(.market-ui-frozen):not(.customers-ui-frozen), 
+.dark main:not(.login-ui-frozen):not(.market-ui-frozen):not(.customers-ui-frozen) {
+  background: var(--app-bg, #0B0F17) !important;
+  color: #F8FAFC !important;
+}
+
+.dark .card-glass:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *),
+.dark .glass-kpi:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) {
+  background-color: var(--card-bg, #151C28) !important;
+  border: 1.5px solid rgba(229, 184, 59, 0.22) !important;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45) !important;
+}
+
+.dark .card-glass:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) *:not(button):not(button *):not(input):not(select):not(textarea):not(option):not(.no-override):not([class*="text-"]),
+.dark .glass-kpi:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) *:not(button):not(button *):not(input):not(select):not(textarea):not(option):not(.no-override):not([class*="text-"]) {
+  color: #F8FAFC !important;
+}
+
+/* Light Gold & Cyan indicators in dark mode */
+.dark .text-brand-primary:not(.login-ui-frozen *):not(.market-ui-frozen *):not(.customers-ui-frozen *) {
+  color: #E5B83B !important;
+}
+
+@keyframes liquidMetalAnimation {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* 2. GLASSMORPHIC CARDS: Backdrop Blur MD with real-time border lightning overlay */
+.glass-kpi {
+  background: rgba(18, 27, 46, 0.45) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(212, 175, 55, 0.22) !important;
+  box-shadow: 
+    0 8px 32px 0 rgba(0, 0, 0, 0.35),
+    inset 0 0 15px rgba(255, 255, 255, 0.03),
+    0 0 15px -2px rgba(212, 175, 55, 0.05) !important;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-kpi::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -200%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(212, 175, 55, 0.12) 50%,
+    transparent
+  );
+  transform: skewX(-30deg);
+  animation: borderLightningPulse 7s infinite ease-in-out;
+}
+
+@keyframes borderLightningPulse {
+  0% { left: -200%; }
+  35% { left: 150%; }
+  100% { left: 150%; }
+}
+
+.glass-kpi:hover {
+  border-color: rgba(212, 175, 55, 0.55) !important;
+  box-shadow: 
+    0 12px 40px 0 rgba(0, 0, 0, 0.45),
+    0 0 25px 5px rgba(212, 175, 55, 0.18) !important;
+  transform: translateY(-4px) scale(1.008);
+}
+
+/* 3. 3D CHROME & LUXURY GOLD: Border gradients and micro-transitions */
+.dark .btn-primary, 
+.dark .luxury-btn, 
+.dark .luxury-widget {
+  background: linear-gradient(135deg, #121824 0%, #060913 100%) !important;
+  border: 1.5px solid transparent !important;
+  background-clip: padding-box, border-box !important;
+  background-origin: padding-box, border-box !important;
+  background-image: linear-gradient(135deg, #121824 0%, #060913 100%), 
+                    linear-gradient(135deg, #94a3b8 0%, #D4AF37 40%, #1e293b 70%, #ffd700 100%) !important;
+  box-shadow: 
+    0 4px 15px rgba(0, 0, 0, 0.3), 
+    inset 0 1px 1px rgba(255, 255, 255, 0.05),
+    0 0 10px rgba(212, 175, 55, 0.08) !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.dark .btn-primary:hover, 
+.dark .luxury-btn:hover, 
+.dark .luxury-widget:hover {
+  box-shadow: 
+    0 8px 25px rgba(0, 0, 0, 0.5), 
+    inset 0 1px 1px rgba(255, 255, 255, 0.1),
+    0 0 20px 4px rgba(212, 175, 55, 0.25) !important;
+  transform: translateY(-2px) scale(1.015);
+  filter: brightness(1.12);
+}
+
+.glow-pulse-lux {
+  animation: luxuryGlowPulse 4s infinite alternate ease-in-out;
+}
+
+@keyframes luxuryGlowPulse {
+  0% { box-shadow: 0 0 4px rgba(212, 175, 55, 0.12), inset 0 0 4px rgba(212, 175, 55, 0.05); }
+  100% { box-shadow: 0 0 16px rgba(212, 175, 55, 0.35), inset 0 0 8px rgba(212, 175, 55, 0.12); }
+}
+
+/* 4. PLATFORM-AWARE RESPONSIVE INJECTIONS */
+
+/* Windows Desktop (EXE Resolution scale context) */
+@media (min-width: 1280px) {
+  table, .ledger-table {
+    border-spacing: 0 6px !important;
+  }
+  
+  .desktop-scaling-matrix {
+    font-size: 1.025rem !important;
+  }
+
+  .desktop-wide-layout {
+    max-width: 100% !important;
+    margin: 0 auto !important;
+  }
+  
+  th, td {
+    padding-top: 14px !important;
+    padding-bottom: 14px !important;
+  }
+}
+
+/* Android Mobile Layout Safeguards */
+@media (max-width: 768px) {
+  html {
+    font-size: 13px !important; /* Proportional touch-friendly mobile scale */
+  }
+
+  body {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: clip !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y pan-x pinch-zoom !important;
+  }
+
+  .rounded-\[1\.8rem\], 
+  .rounded-\[2rem\], 
+  .rounded-\[2\.2rem\], 
+  .rounded-\[2\.5rem\],
+  .rounded-\[3\.5rem\] {
+    border-radius: 1.25rem !important; /* Compact modern bounds */
+  }
+
+  .mobile-touch-target {
+    min-height: 44px !important;
+    padding: 10px 14px !important;
+  }
+  
+  .mobile-tight-flex {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+}
+
+/* 5. HARDENED ENTERPRISE PRINT MEDIA EMULATION ENGINE */
+@media print {
+  /* Enforce visibility rules and clean page resets */
+  body {
+    visibility: hidden !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt !important;
+    font-family: 'Cairo', 'Tajawal', system-ui, sans-serif !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    user-select: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Printable Area Isolation */
+  #printableArea, 
+  #printableArea *,
+  .printableArea, 
+  .printableArea *,
+  .printable, 
+  .printable * {
+    visibility: visible !important;
+  }
+
+  #printableArea, 
+  .printableArea {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Universal print hide anchors for UI noise, buttons, bars and modals */
+  aside, 
+  header, 
+  footer, 
+  button, 
+  nav, 
+  .no-print, 
+  .sidebar, 
+  .unified-header, 
+  #floating-menu,
+  #jam-print-overlay .jam-print-header,
+  #jam-print-overlay .jam-print-settings-box,
+  #jam-print-overlay-header,
+  .jam-print-header-btns,
+  .curtain-drawer-content button[type="button"],
+  .global-actions,
+  [title="فتح القائمة الجانبية"],
+  .not-printable {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+  }
+
+  /* Ensure main body stretches to fill viewport limit cleanly */
+  main, .flex-1, .custom-scrollbar, .overflow-y-auto {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+
+  /* Stabilize container card visuals on paper layout */
+  .card-glass, .glass-kpi, .card-metallic {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  img {
+    max-height: 2.2in !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Standard corporate laser-printing page templates (A4 Default size bounds) */
+  @page {
+    size: A4 portrait;
+    margin: 15mm 10mm 15mm 10mm;
+  }
+
+  /* Strict column and table break rules */
+  table, tr, td, th {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 15px !important;
+    margin-bottom: 20px !important;
+  }
+
+  th {
+    border-bottom: 2.5px solid #000000 !important;
+    color: #000000 !important;
+    font-weight: 900 !important;
+    font-size: 10pt !important;
+    background: #f1f5f9 !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  td {
+    border-bottom: 1px solid #7f8c8d !important;
+    color: #000000 !important;
+    font-size: 9.5pt !important;
+    padding: 6px 8px !important;
+  }
+
+  /* Embedded Thermal POS Receipt Printers (58mm and 80mm compact dimensions) */
+  .pos-receipt-print, 
+  .thermal-pos-container {
+    width: 100% !important;
+    max-width: 80mm !important; /* Default 80mm Receipt layout boundaries */
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    font-weight: 800 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* A separate size profile option for 58mm POS receipt wrappers */
+  .pos-receipt-print-58 {
+    max-width: 58mm !important;
+    padding: 1mm !important;
+  }
+
+  .pos-receipt-print td, .pos-receipt-print th,
+  .pos-receipt-print-58 td, .pos-receipt-print-58 th {
+    font-size: 8pt !important;
+    padding: 3px 2px !important;
+    font-weight: 850 !important;
+  }
+
+  .thermal-high-contrast-text {
+    font-family: monospace !important;
+    font-weight: 950 !important;
+    color: #000000 !important;
+  }
+
+  /* Force page splits */
+  .page-divider-break {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+}
+
+/* Custom Header Fluid/Movable Scroll Hide rules */
+.custom-header-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.custom-header-scroll {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* ABSOLUTE STRUCTURAL OVERRIDES FOR DEVELOPER THEME AND OVERRIDES SWITCHES */
+.hide-global-borders, 
+.hide-global-borders * {
+  border: none !important;
+  border-width: 0px !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.kill-global-spinners, 
+.kill-global-spinners * {
+  animation: none !important;
+  -webkit-animation: none !important;
+}
+.kill-global-spinners svg.animate-spin, 
+.kill-global-spinners .animate-spin,
+.kill-global-spinners .animate-spin-slow,
+.kill-global-spinners [class*="spinner"],
+.kill-global-spinners [class*="Loader"] {
+  display: none !important;
+}
+
+/* Zero-delay transition override & flat theme visual purge for Instant Thunderbolt mode */
+.instant-mode,
+.instant-mode *,
+.instant-mode *::before,
+.instant-mode *::after {
+  transition-duration: 0ms !important;
+  transition-property: none !important;
+  animation-duration: 0ms !important;
+  transition-delay: 0ms !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  text-shadow: none !important;
+}
+
+.instant-mode .card-glass,
+.instant-mode .card-glass:hover,
+.instant-mode .glass-kpi,
+.instant-mode .glass-kpi:hover,
+.instant-mode .card-metallic,
+.instant-mode .card-metallic:hover {
+  box-shadow: none !important;
+  background-image: none !important;
+  border: none !important;
+  transform: none !important;
+}
+
+/* Custom 3D Shiny Moving Light text style for Login page name (Lightened Balanced Gold) */
+.text-3d-shiny-live {
+  font-weight: 950 !important;
+  font-family: var(--font-heading) !important;
+  text-shadow: 
+    0 1px 0 #C59B27,
+    0 2px 0 #A8821B,
+    0 3px 0 #8E6C13,
+    0 4px 0 #70540C,
+    0 5px 6px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(242, 201, 76, 0.45) !important;
+  background: linear-gradient(
+    120deg, 
+    #E5B83B 20%, 
+    #F8DC7A 42%, 
+    #FFFDF5 52%, 
+    #F8DC7A 62%,
+    #E5B83B 80%
+  ) !important;
+  background-size: 200% 100% !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+  color: transparent !important;
+  animation: textShineSweep 3.5s infinite linear !important;
+}
+
+@keyframes textShineSweep {
+  0% { background-position: 150% 0; }
+  100% { background-position: -50% 0; }
+}
+
+/* Golden shimmer for system name in top bar (Lightened Balanced Gold) */
+.gold-shimmer-topbar {
+  font-weight: 900 !important;
+  background: linear-gradient(
+    120deg, 
+    #E5B83B 25%, 
+    #F8DC7A 45%, 
+    #FFFDF5 50%, 
+    #F8DC7A 55%, 
+    #E5B83B 75%
+  ) !important;
+  background-size: 200% auto !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+  color: transparent !important;
+  animation: textShineSweep 4s infinite linear !important;
+  display: inline-block !important;
+}
+/* Compact, balanced sizing for inner page-header titles inside main content */
+.jam-page-body h1 {
+  font-size: clamp(0.95rem, 2.3vw, 1.2rem) !important;
+  line-height: 1.35 !important;
+}
+
+.jam-page-body h2.text-2xl,
+.jam-page-body h2.text-3xl,
+.jam-page-body h2.text-xl {
+  font-size: clamp(0.9rem, 2vw, 1.12rem) !important;
+  line-height: 1.35 !important;
+}

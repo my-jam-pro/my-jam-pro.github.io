@@ -1,0 +1,795 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Store personnel and admin profiles",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": {
+          "type": "string",
+          "enum": [
+            "superadmin",
+            "owner",
+            "store_manager",
+            "cashier",
+            "treasury",
+            "warehouse",
+            "engineer",
+            "delivery_courier",
+            "consignment_office",
+            "customer"
+          ]
+        },
+        "ownerId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "businessType": { "type": "string" },
+        "tierLevel": { "type": "number", "description": "Canonical commercial tier 0..5 (0=superadmin, 1=importer, 2=mega_wholesale, 3=wholesaler, 4=retailer, 5=customer)" },
+        "passwordHash": { "type": "string", "description": "Salted SHA-256 hash (jam_sha256_v1:<hex>) replacing plaintext credentials" },
+        "registered_pcs": { "type": "array", "items": { "type": "string" } },
+        "registered_mobiles": { "type": "array", "items": { "type": "string" } },
+        "max_allowed_pcs": { "type": "number" },
+        "max_allowed_mobiles": { "type": "number" },
+        "hwid_bypass": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "role", "ownerId"]
+    },
+    "InventoryItem": {
+      "title": "Inventory Item",
+      "description": "Products in store stock",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "agencyName": { "type": "string" },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "stock": { "type": "number" },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "lastBuyPrice": { "type": "number" },
+        "price_imported": { "type": "number" },
+        "price_wholesale_wholesale": { "type": "number" },
+        "price_wholesale": { "type": "number" },
+        "price_retail": { "type": "number" },
+        "ownerId": { "type": "string" },
+        "category": { "type": "string" },
+        "barcode": { "type": "string" }
+      },
+      "required": ["name", "stock", "price", "ownerId"]
+    },
+    "ShopSettings": {
+      "title": "Shop Settings",
+      "description": "Configuration for the individual shop",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string" },
+        "storeCode": { "type": "string" },
+        "autoPricingEnabled": { "type": "boolean" },
+        "autoPricingProfitMargin": { "type": "number" },
+        "autoPricingDirection": { "type": "string", "enum": ["cost_to_sale", "sale_to_cost", "none"] }
+      }
+    },
+    "Ad": {
+      "title": "Advertisement",
+      "description": "Centralized ads for the system",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "link": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["all", "retail_customers", "retailers", "wholesalers", "specific"] },
+        "targetUids": { "type": "array", "items": { "type": "string" } },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "paused", "scheduled"] },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "views": { "type": "number" },
+            "clicks": { "type": "number" },
+            "orders": { "type": "number" }
+          }
+        }
+      },
+      "required": ["title", "imageUrl", "targetType", "status"]
+    },
+    "GeminiKey": {
+      "title": "Gemini API Key",
+      "description": "Database-driven API key for Gemini rotation",
+      "type": "object",
+      "properties": {
+        "key_value": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "error_count": { "type": "number" },
+        "last_used": { "type": "string", "format": "date-time" },
+        "label": { "type": "string" }
+      },
+      "required": ["key_value", "status", "error_count"]
+    },
+    "AccountStatement": {
+      "title": "Account Statement",
+      "description": "Archived statement reports documenting purchases, returns, and payments for audit trail logging",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "entityId": { "type": "string" },
+        "entityName": { "type": "string" },
+        "entityPhone": { "type": "string" },
+        "filterType": { "type": "string", "enum": ["totals", "purchases", "returns", "payments"] },
+        "dateFrom": { "type": "string" },
+        "dateTo": { "type": "string" },
+        "totalPurchases": { "type": "number" },
+        "totalReturns": { "type": "number" },
+        "totalPayments": { "type": "number" },
+        "finalDebt": { "type": "number" },
+        "recordsCount": { "type": "number" },
+        "createdAt": { "type": "object" },
+        "sysLogged": { "type": "boolean" }
+      },
+      "required": ["ownerId", "entityId", "entityName"]
+    },
+    "RewardTicket": {
+      "title": "Reward Ticket",
+      "description": "Cryptographic anti-cheat verification for level 100",
+      "type": "object",
+      "properties": {
+        "ticket_id": { "type": "string" },
+        "uid": { "type": "string" },
+        "level": { "type": "number" },
+        "hash": { "type": "string" },
+        "verifiedCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticket_id", "uid", "level", "hash"]
+    },
+    "HeldInvoice": {
+      "title": "Held Invoice",
+      "description": "Invoice placed on hold for retrieval and settlement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "shopId": { "type": "string" },
+        "description": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "discount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "isReturn": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "ownerId", "items"]
+    },
+    "CartDraft": {
+      "title": "Cart Draft",
+      "description": "B2B client cart draft for wholesaler products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "cart": { "type": "array", "items": { "type": "object" } },
+        "wholesalerId": { "type": "string" },
+        "wholesalerName": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "ownerId", "cart"]
+    },
+    "GlobalHotfix": {
+      "title": "Global Hotfix",
+      "description": "Dynamic auto-healing software micro-patches to resolve issues",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "errorCode": { "type": "string" },
+        "bugTriggerName": { "type": "string" },
+        "hotfixCode": { "type": "string" },
+        "descriptionAr": { "type": "string" },
+        "deployedAt": { "type": "string" },
+        "version": { "type": "number" }
+      },
+      "required": ["id", "bugTriggerName", "hotfixCode"]
+    },
+    "B2BConnectionRequest": {
+      "title": "B2B Connection Request",
+      "description": "Commercial linkage requests between retailers and wholesalers/importers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderShopName": { "type": "string" },
+        "senderPhone": { "type": "string" },
+        "senderBusinessType": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverShopName": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "assignedPriceTier": { "type": "string", "enum": ["imported", "wholesale_wholesale", "wholesale", "retail"] },
+        "creditLimit": { "type": "number" },
+        "paymentTerms": { "type": "string" },
+        "connectionMethod": { "type": "string", "enum": ["in_app_request", "qr_code", "invitation_key"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "senderId", "receiverId", "status"]
+    },
+    "StoreLinkContract": {
+      "title": "Store Link Contract",
+      "description": "Network linkage contract between stores and customers/merchants",
+      "type": "object",
+      "properties": {
+        "linkId": { "type": "string" },
+        "sourceStore": { "type": "string" },
+        "targetEntity": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRED", "SUSPENDED"] },
+        "validUntil": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "allowDebt": { "type": "boolean" },
+            "creditLimit": { "type": "number" },
+            "allowedPaymentMethods": { "type": "array", "items": { "type": "string" } },
+            "viewCatalog": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["linkId", "sourceStore", "targetEntity", "status", "validUntil"]
+    },
+    "ElectronicVoucher": {
+      "title": "Electronic Voucher",
+      "description": "Structured electronic voucher sent manually from Jam store to Store pro or automatically synced between Jam store merchants",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "voucherNo": { "type": "string", "maxLength": 64 },
+        "kind": { "type": "string", "enum": ["sale", "purchase", "maintenance", "debt_payment", "return", "offer", "linkage", "b2b_order"] },
+        "direction": { "type": "string", "enum": ["merchant_to_customer", "merchant_to_merchant"] },
+        "senderStoreId": { "type": "string" },
+        "senderShopName": { "type": "string", "maxLength": 160 },
+        "recipientPhone": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "recipientStoreId": { "type": "string" },
+        "recipientName": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["sent", "viewed", "synced"] },
+        "syncKey": { "type": "string" },
+        "immutable": { "type": "boolean" },
+        "integrityHash": { "type": "string" },
+        "integrityAlgorithm": { "type": "string", "enum": ["SHA-256", "FNV-256"] },
+        "entryOrigin": { "type": "string", "enum": ["manual_merchant_to_customer", "b2b_auto_sync"] },
+        "sourceBadge": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["voucherNo", "kind", "direction", "senderStoreId", "title", "immutable", "integrityHash"]
+    },
+    "B2BSyncedVoucher": {
+      "title": "B2B Synced Voucher",
+      "description": "Idempotent immutable cross-merchant voucher sync ledger between Jam store accounts",
+      "type": "object",
+      "properties": {
+        "syncKey": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "voucherNo": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "recipientStoreId": { "type": "string" },
+        "senderStoreId": { "type": "string" },
+        "senderShopName": { "type": "string" },
+        "kind": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "currency": { "type": "string" },
+        "entryOrigin": { "type": "string" },
+        "sourceBadge": { "type": "string" },
+        "integrityHash": { "type": "string" },
+        "immutable": { "type": "boolean" },
+        "syncedAt": { "type": "string" }
+      },
+      "required": ["syncKey", "voucherId", "ownerId", "senderStoreId"]
+    },
+    "StoreProContactDirectory": {
+      "title": "StorePro Contact Directory Entry",
+      "description": "Privacy-preserving SHA-256 phone hash directory storing only public ECDH keys and display names (no raw phone numbers)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "phoneHash": { "type": "string" },
+        "displayName": { "type": "string" },
+        "publicKeyJwk": { "type": "object" },
+        "keyFingerprint": { "type": "string" },
+        "isOnline": { "type": "boolean" },
+        "lastSeenMs": { "type": "number" }
+      },
+      "required": ["uid", "phoneHash", "publicKeyJwk"]
+    },
+    "StoreProPrivateContact": {
+      "title": "Isolated Private Contact",
+      "description": "Owner-only matched contact record isolated under users/{userId}/private_contacts",
+      "type": "object",
+      "properties": {
+        "phoneHash": { "type": "string" },
+        "peerUid": { "type": "string" },
+        "localContactName": { "type": "string" },
+        "registeredDisplayName": { "type": "string" },
+        "maskedPhone": { "type": "string" },
+        "peerPublicKeyJwk": { "type": "object" },
+        "peerKeyFingerprint": { "type": "string" },
+        "chatId": { "type": "string" }
+      },
+      "required": ["phoneHash", "peerUid", "chatId"]
+    },
+    "StoreProPrivateKeyVault": {
+      "title": "Owner-Only Wrapped E2EE Key Vault",
+      "description": "AES-256-GCM wrapped ECDH private key backup stored strictly under users/{userId}/private_keys",
+      "type": "object",
+      "properties": {
+        "alg": { "type": "string" },
+        "publicKeyJwk": { "type": "object" },
+        "wrappedPrivateKey": { "type": "string" },
+        "iv": { "type": "string" },
+        "salt": { "type": "string" }
+      },
+      "required": ["alg", "publicKeyJwk", "wrappedPrivateKey", "iv", "salt"]
+    },
+    "StoreProPresence": {
+      "title": "User Online Presence",
+      "description": "Real-time online status and lastSeenMs heartbeat for Store pro contacts chat",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "isOnline": { "type": "boolean" },
+        "lastSeenMs": { "type": "number" }
+      },
+      "required": ["uid", "isOnline", "lastSeenMs"]
+    },
+    "StoreProPrivateChat": {
+      "title": "Isolated 1-on-1 Encrypted Chat Room",
+      "description": "Strictly 2-participant isolated E2EE chat room metadata with encrypted last message preview",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantNames": { "type": "object" },
+        "participantPublicKeys": { "type": "object" },
+        "lastMessageCiphertext": { "type": "string" },
+        "lastMessageIv": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "lastMessageStatus": { "type": "string", "enum": ["sent", "delivered", "read"] },
+        "lastMessageAtMs": { "type": "number" },
+        "unreadCounts": { "type": "object" }
+      },
+      "required": ["chatId", "participants"]
+    },
+    "StoreProEncryptedMessage": {
+      "title": "Encrypted Chat Message",
+      "description": "Ciphertext-only message inside an isolated 1-on-1 chat (ECDH P-256 + AES-256-GCM)",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "alg": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "status": { "type": "string", "enum": ["sent", "delivered", "read"] },
+        "createdAtMs": { "type": "number" },
+        "deliveredAtMs": { "type": "number" },
+        "readAtMs": { "type": "number" }
+      },
+      "required": ["chatId", "senderUid", "recipientUid", "ciphertext", "iv", "status"]
+    },
+    "StoreProPersonalIslamicSync": {
+      "title": "Cross-Store Personal Quran & Dhikr Sync State",
+      "description": "Synchronizes Quran reading bookmark, saved bookmarks, Khatmah progress, Hadith bookmarks, reader preferences, and voice Dhikr settings across all linked stores",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "readingBookmark": { "type": "object" },
+        "savedBookmarks": { "type": "array" },
+        "completedSurahs": { "type": "array" },
+        "hadithBookmarks": { "type": "array" },
+        "readerPrefs": { "type": "object" },
+        "voiceDhikrSettings": { "type": "object" },
+        "syncedAt": { "type": "string" }
+      },
+      "required": ["uid"]
+    },
+    "ConsignmentOffice": {
+      "title": "Consignment Office",
+      "description": "Official and merchant-proposed delivery/consignment offices (مكاتب الأمانات) with SuperAdmin approval workflow",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "governorate": { "type": "string", "maxLength": 100 },
+        "area": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
+        "createdByShopId": { "type": "string", "maxLength": 128 },
+        "createdByShopName": { "type": "string", "maxLength": 160 },
+        "createdByRole": { "type": "string", "enum": ["superadmin", "merchant"] },
+        "approvedBy": { "type": "string", "maxLength": 160 },
+        "approvedAt": { "type": "string", "maxLength": 64 },
+        "rejectionReason": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "name", "status", "createdByShopId", "createdByRole"]
+    },
+    "ShopConsignmentSettings": {
+      "title": "Shop Consignment Fee Settings",
+      "description": "Per-shop consignment fee configuration (percentage or fixed fee, payer assignment, and currency)",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "feeType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "feeValue": { "type": "number" },
+        "feePayer": { "type": "string", "enum": ["merchant", "customer", "split"] },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] }
+      },
+      "required": ["shopId", "feeType", "feeValue", "feePayer", "currency"]
+    },
+    "ConsignmentParcel": {
+      "title": "Consignment Parcel",
+      "description": "Parcel deposited at a consignment office with tracking code, fee breakdown, and delivery lifecycle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 160 },
+        "officeId": { "type": "string", "maxLength": 128 },
+        "officeName": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "customerPhone": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "parcelDescription": { "type": "string", "maxLength": 400 },
+        "parcelValue": { "type": "number" },
+        "feeType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "feeValue": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "feePayer": { "type": "string", "enum": ["merchant", "customer", "split"] },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "status": { "type": "string", "enum": ["at_office", "delivered"] },
+        "trackingCode": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "depositedByName": { "type": "string", "maxLength": 160 },
+        "depositedAt": { "type": "string", "maxLength": 64 },
+        "deliveredAt": { "type": "string", "maxLength": 64 },
+        "deliveredByName": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["id", "shopId", "officeId", "customerName", "customerPhone", "status", "trackingCode"]
+    },
+    "CashDrawerReconciliation": {
+      "title": "Cash Drawer Reconciliation",
+      "description": "End-of-shift cash drawer reconciliation with owner-only surplus withdrawal and adjustment audit trail",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "storeCode": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "employeeName": { "type": "string", "maxLength": 160 },
+        "shiftDate": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "systemExpected": { "type": "number" },
+        "actualCounted": { "type": "number" },
+        "variance": { "type": "number" },
+        "status": { "type": "string", "enum": ["MATCHED", "SHORTAGE", "SURPLUS"] },
+        "surplusWithdrawn": { "type": "boolean" },
+        "surplusWithdrawnAmount": { "type": "number" },
+        "surplusWithdrawnBy": { "type": "string", "maxLength": 160 },
+        "surplusWithdrawnAt": { "type": "string", "maxLength": 64 },
+        "surplusWithdrawnNote": { "type": "string", "maxLength": 400 },
+        "adjustedByOwnerName": { "type": "string", "maxLength": 160 },
+        "adjustedAt": { "type": "string", "maxLength": 64 },
+        "adjustmentReason": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["id", "storeCode", "employeeId", "shiftDate", "status"]
+    },
+    "B2BProductAd": {
+      "title": "Hierarchical Targeted Product Ad",
+      "description": "Strict 5-tier descending commercial advertisement (1=importer, 2=mega_wholesale, 3=wholesaler, 4=retailer -> 5=citizen only with linked_customers or all_citizens share toggle)",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "maxLength": 128 },
+        "storeName": { "type": "string", "maxLength": 160 },
+        "publisherTier": { "type": "string", "enum": ["importer", "mega_wholesale", "wholesale", "retailer"] },
+        "publisherTierLevel": { "type": "number", "enum": [0, 1, 2, 3, 4] },
+        "productName": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "price": { "type": "number" },
+        "currency": { "type": "string" },
+        "targetTiers": { "type": "array", "items": { "type": "string" } },
+        "allowedAudienceTiers": { "type": "array", "items": { "type": "number" } },
+        "visibilityScope": { "type": "string", "enum": ["b2b_lower_tiers", "linked_customers", "all_citizens"] },
+        "shareToAllCitizens": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "paused", "expired"] }
+      },
+      "required": ["storeId", "productName", "price", "publisherTierLevel", "allowedAudienceTiers", "status"]
+    },
+    "CustomerPortalSummary": {
+      "title": "Store Pro Isolated Customer Summary",
+      "description": "Lightweight cost-free read summary keyed by {storeId}_{sha256PhoneHash} for Store Pro maintenance status and short account statement without touching internal store collections",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "phoneHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "currency": { "type": "string", "maxLength": 12 },
+        "netDebt": { "type": "number" },
+        "salesDebt": { "type": "number" },
+        "maintenanceDebt": { "type": "number" },
+        "networkDebt": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "salesCount": { "type": "number" },
+        "maintenanceCount": { "type": "number" },
+        "activeMaintenanceCount": { "type": "number" },
+        "readyMaintenanceCount": { "type": "number" },
+        "recentStatementItems": { "type": "array", "items": { "type": "object" } },
+        "maintenanceItems": { "type": "array", "items": { "type": "object" } },
+        "schemaVersion": { "type": "number" },
+        "updatedAtIso": { "type": "string" }
+      },
+      "required": ["id", "storeId", "phoneHash", "netDebt", "schemaVersion"]
+    },
+    "AccountDeletionRequest": {
+      "title": "Account Deletion Request",
+      "description": "Google Play compliant public account deletion requests processed by SuperAdmin within 30 days",
+      "type": "object",
+      "properties": {
+        "requestCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "accountType": { "type": "string", "enum": ["merchant", "employee", "customer"] },
+        "identifier": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "acknowledgedPolicy": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "in_review", "completed", "rejected"] },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "targetCompletionDate": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "object" },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "processedAt": { "type": "object" }
+      },
+      "required": [
+        "requestCode",
+        "accountType",
+        "identifier",
+        "acknowledgedPolicy",
+        "status",
+        "submittedByUid",
+        "targetCompletionDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/store_links/{linkId}": {
+      "schema": "StoreLinkContract",
+      "description": "Contracts and network linkage permissions between stores"
+    },
+    "/stores/{storeId}/customers/{customerId}": {
+      "schema": "object",
+      "description": "Multi-tenant isolated customer database for specific store"
+    },
+    "/stores/{storeId}/invoices/{invoiceId}": {
+      "schema": "object",
+      "description": "Store specific cashier and sale invoices"
+    },
+    "/stores/{storeId}/inventory/{productId}": {
+      "schema": "InventoryItem",
+      "description": "Store specific inventory items"
+    },
+    "/stores/{storeId}/employees/{employeeId}": {
+      "schema": "UserProfile",
+      "description": "Store employees and authorization profiles"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Global user management"
+    },
+    "/settings/{ownerId}": {
+      "schema": "ShopSettings",
+      "description": "Per-owner shop configurations"
+    },
+    "/inventory/{itemId}": {
+      "schema": "InventoryItem",
+      "description": "Store specific inventory"
+    },
+    "/sales/{saleId}": {
+      "schema": "object",
+      "description": "Sales records containing items, total, and profit"
+    },
+    "/maintenanceOrders/{orderId}": {
+      "schema": "object",
+      "description": "Maintenance and repair orders with status tracking"
+    },
+    "/transactions/{transId}": {
+      "schema": "object",
+      "description": "Financial transactions (income/expense)"
+    },
+    "/balanceTransactions/{transId}": {
+      "schema": "object",
+      "description": "Mobile balance specific transactions"
+    },
+    "/networkOrders/{orderId}": {
+      "schema": "object",
+      "description": "B2B orders between branches or with distributors"
+    },
+    "/accounts/{accId}": {
+      "schema": "object",
+      "description": "Monetary accounts (Cash, Bank, etc.)"
+    },
+    "/customers/{custId}": {
+      "schema": "object",
+      "description": "Customer profiles and debt tracking"
+    },
+    "/customers/{custId}/statements/{stmtId}": {
+      "schema": "AccountStatement",
+      "description": "Archived statements for credit customers"
+    },
+    "/suppliers/{suppId}": {
+      "schema": "object",
+      "description": "Supplier profiles and account balances"
+    },
+    "/suppliers/{suppId}/statements/{stmtId}": {
+      "schema": "AccountStatement",
+      "description": "Archived statements for inventory suppliers"
+    },
+    "/activityLogs/{logId}": {
+      "schema": "object",
+      "description": "Audit logs for system actions"
+    },
+    "/system/config": {
+      "schema": "object",
+      "description": "Global system configuration (maintenance mode, etc.)"
+    },
+    "/system/security": {
+      "schema": "object",
+      "description": "Global security settings"
+    },
+    "/ads/{adId}": {
+      "schema": "Ad",
+      "description": "Centralized advertisements"
+    },
+    "/gemini_keys/{keyId}": {
+      "schema": "GeminiKey",
+      "description": "Dynamic Gemini API keys for rotation and monitoring"
+    },
+    "/pending_activations/{docId}": {
+      "schema": "object",
+      "description": "SMS and VIP Royal Activation codes"
+    },
+    "/reward_tickets/{ticketId}": {
+      "schema": "RewardTicket",
+      "description": "Secure verification rewards generated by server only"
+    },
+    "/promo_videos/{videoId}": {
+      "schema": "object",
+      "description": "Promo videos and reels added by merchants for customer viewing"
+    },
+    "/reels/{reelId}": {
+      "schema": "object",
+      "description": "Alternative collection for merchant reels"
+    },
+    "/calls/{callId}": {
+      "schema": "object",
+      "description": "WebRTC calls and signaling metadata"
+    },
+    "/calls/{callId}/callerCandidates/{candidateId}": {
+      "schema": "object",
+      "description": "WebRTC ICE candidates sent by the caller"
+    },
+    "/calls/{callId}/receiverCandidates/{candidateId}": {
+      "schema": "object",
+      "description": "WebRTC ICE candidates sent by the receiver"
+    },
+    "/held_invoices/{invoiceId}": {
+      "schema": "HeldInvoice",
+      "description": "Invoices placed on hold by cashier"
+    },
+    "/cart_drafts/{draftId}": {
+      "schema": "CartDraft",
+      "description": "B2B client cart drafts saved for later recovery"
+    },
+    "/global_hotfixes/{hotfixId}": {
+      "schema": "GlobalHotfix",
+      "description": "Auto-healing global hotfixes deployed by administrators"
+    },
+    "/b2b_connection_requests/{requestId}": {
+      "schema": "B2BConnectionRequest",
+      "description": "Commercial linkage requests between retailers and suppliers/wholesalers"
+    },
+    "/electronic_vouchers/{voucherId}": {
+      "schema": "ElectronicVoucher",
+      "description": "Electronic vouchers delivered to Store pro customers and Jam store partner merchants"
+    },
+    "/b2b_synced_vouchers/{syncKey}": {
+      "schema": "B2BSyncedVoucher",
+      "description": "Idempotent synced merchant-to-merchant voucher records"
+    },
+    "/storepro_contact_directory/{phoneHash}": {
+      "schema": "StoreProContactDirectory",
+      "description": "SHA-256 phone-hash directory for privacy-preserving Store pro contact discovery (get-only, list blocked)"
+    },
+    "/storepro_presence/{uid}": {
+      "schema": "StoreProPresence",
+      "description": "Real-time online presence and last seen heartbeat per Store pro user (get-only, list blocked)"
+    },
+    "/users/{userId}/private_contacts/{phoneHash}": {
+      "schema": "StoreProPrivateContact",
+      "description": "Strictly isolated owner-only matched contacts vault"
+    },
+    "/users/{userId}/private_keys/{keyId}": {
+      "schema": "StoreProPrivateKeyVault",
+      "description": "Strictly isolated owner-only wrapped E2EE private key vault"
+    },
+    "/storepro_private_chats/{chatId}": {
+      "schema": "StoreProPrivateChat",
+      "description": "Strictly isolated 2-participant encrypted private chat rooms"
+    },
+    "/storepro_private_chats/{chatId}/messages/{msgId}": {
+      "schema": "StoreProEncryptedMessage",
+      "description": "Ciphertext-only E2EE messages with sent/delivered/read receipts"
+    },
+    "/users/{userId}/personal_sync/{docId}": {
+      "schema": "StoreProPersonalIslamicSync",
+      "description": "Owner-only synced Quran reading bookmarks, Khatmah, and voice Dhikr state across linked stores"
+    },
+    "/storepro_customer_sync/{phoneHash}": {
+      "schema": "StoreProPersonalIslamicSync",
+      "description": "Phone-hash mirrored cross-store sync state for Store pro customers (get-only, list blocked, no raw PII)"
+    },
+    "/stores/{storeId}/cash_drawer_reconciliations/{recId}": {
+      "schema": "CashDrawerReconciliation",
+      "description": "Store-isolated shift cash drawer reconciliations with owner-only surplus withdrawal and adjustment audit history"
+    },
+    "/consignment_offices/{officeId}": {
+      "schema": "ConsignmentOffice",
+      "description": "Global approved and pending merchant-proposed consignment offices (مكاتب الأمانات)"
+    },
+    "/shop_consignment_settings/{shopId}": {
+      "schema": "ShopConsignmentSettings",
+      "description": "Per-shop consignment fee configuration (percentage/fixed and payer assignment)"
+    },
+    "/consignment_parcels/{parcelId}": {
+      "schema": "ConsignmentParcel",
+      "description": "Shop-isolated consignment parcels deposited at offices with delivery tracking"
+    },
+    "/b2b_product_ads/{adId}": {
+      "schema": "B2BProductAd",
+      "description": "Hierarchical 5-tier descending product advertisements with strict retailer citizen-only enforcement and public citizen share toggle"
+    },
+    "/stores/{storeId}/sales/{saleId}": {
+      "schema": "object",
+      "description": "Unified store-isolated sales records under stores/{storeId}/sales"
+    },
+    "/stores/{storeId}/maintenance/{jobId}": {
+      "schema": "object",
+      "description": "Unified store-isolated maintenance orders under stores/{storeId}/maintenance"
+    },
+    "/stores/{storeId}/meta/{metaId}": {
+      "schema": "object",
+      "description": "Per-store safe migration verification receipts (storage_migration_v4)"
+    },
+    "/customer_portal_summaries/{summaryId}": {
+      "schema": "CustomerPortalSummary",
+      "description": "Isolated cost-free Store Pro summaries keyed by {storeId}_{phoneHash} (get-only for customers, list blocked)"
+    },
+    "/account_deletion_requests/{requestId}": {
+      "schema": "AccountDeletionRequest",
+      "description": "Publicly submittable Google Play account deletion requests (30-day SLA); strictly SuperAdmin-only read/update/delete for PII protection"
+    }
+  }
+}

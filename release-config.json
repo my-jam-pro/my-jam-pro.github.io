@@ -1,0 +1,17 @@
+{
+  "version": "1.2.3",
+  "buildName": "1.2.3 - الإصدار الذهبي للطباعة ثنائية اللغة والمستشعرات اللحظية (JAM v1.2.3)",
+  "versionCodeBase": 5300,
+  "minSupportedVersion": "1.0.5",
+  "forceUpdate": false,
+  "forceFullInstall": true,
+  "notifyClients": true,
+  "releaseNotes": "الإصدار 1.2.3 — تبسيط لوحة التحكم بإخفاء القسمين أ وب في تبويب الكل، تفعيل المستشعرات اللحظية لإيقاف/انتهاء الاشتراك للمالك والعمال وبوابة الزبائن فورياً وعند عودة الإنترنت، تطوير محرك الطباعة والتصدير الموحد ثنائي اللغة (عربي/إنجليزي + شعار المحل) بجداول متناسقة لجميع مقاسات الورق (A4/A5/80mm/58mm)، وإضافة استوديو تصاميم الفواتير والسندات والتقارير (8 أقسام × 3 تصاميم لكل قسم) لصاحب المحل مع تعميم لحظي على جميع الموظفين.",
+  "repoUrl": "https://github.com/a777503191-web/Nambar1.git",
+  "releasesRepoUrl": "https://github.com/a777503191-web/Nambar1-Releases",
+  "downloads": {
+    "merchantApk": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store.apk",
+    "customerApk": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Store-Pro.apk",
+    "desktopExe": "https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store-Setup.exe"
+  }
+}

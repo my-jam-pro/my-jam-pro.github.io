@@ -1,0 +1,920 @@
+name: v1.2.2 - JAM Golden Stable Release Pipeline
+run-name: v1.2.2 - النسخة الرسمية الذهبية (JAM Golden Stable)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  actions: read
+  pages: write
+  id-token: write
+
+env:
+  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
+  RELEASES_REPO: "a777503191-web/Nambar1-Releases"
+
+jobs:
+  cleanup-old-releases:
+    name: 🧹 Clean Previous Releases in Public Repo (Keep Only v1.2.2)
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🗑️ Remove Old Releases & Stale Tags in Public Releases Repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          TARGET_RELEASES_REPO: ${{ secrets.RELEASES_REPO_TOKEN != '' && 'a777503191-web/Nambar1-Releases' || github.repository }}
+        shell: bash
+        run: |
+          APP_VER=$(node -p "require('./release-config.json').version || '1.1.9'" 2>/dev/null || echo "1.1.9")
+          KEEP_TAG="v${APP_VER}"
+          echo "🧹 Cleaning up old releases & tags in ${TARGET_RELEASES_REPO} (keeping only ${KEEP_TAG} and latest)..."
+
+          OLD_RELEASES=$(gh release list --repo "$TARGET_RELEASES_REPO" --limit 200 --json tagName --jq '.[].tagName' 2>/dev/null || true)
+          for tag in $OLD_RELEASES; do
+            if [ -n "$tag" ] && [ "$tag" != "$KEEP_TAG" ] && [ "$tag" != "latest" ]; then
+              echo "🗑️ Deleting old release & tag: $tag"
+              gh release delete "$tag" --repo "$TARGET_RELEASES_REPO" --cleanup-tag -y || true
+            fi
+          done
+
+          ALL_TAGS=$(gh api --paginate "repos/${TARGET_RELEASES_REPO}/tags" --jq '.[].name' 2>/dev/null || true)
+          for tag in $ALL_TAGS; do
+            if [ -n "$tag" ] && [ "$tag" != "$KEEP_TAG" ] && [ "$tag" != "latest" ]; then
+              echo "🗑️ Deleting stale git tag: $tag"
+              gh api -X DELETE "repos/${TARGET_RELEASES_REPO}/git/refs/tags/${tag}" || true
+            fi
+          done
+
+          echo "✅ Public releases repo (${TARGET_RELEASES_REPO}) cleaned — ready for v${APP_VER}!"
+
+  build-apk:
+    name: 📱 v1.2.2 - Build APK - ${{ matrix.variant.name_ar }}
+    needs: [cleanup-old-releases]
+    if: always() && (needs.cleanup-old-releases.result == 'success' || needs.cleanup-old-releases.result == 'skipped')
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - code: "JAM_STORE"
+            name_ar: "Jam store"
+            package_id: "com.jam.store"
+            apk_filename: "Jam-Store.apk"
+            artifact_name: "Jam-Store-APK"
+
+          - code: "JAM_CUSTOMER_VIP"
+            name_ar: "Store pro"
+            package_id: "com.jam.storepro"
+            apk_filename: "Store-Pro.apk"
+            artifact_name: "Store-Pro-APK"
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: ☕ Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: 📦 Clean Install Dependencies
+        run: |
+          npm install --legacy-peer-deps
+          npm install sharp png-to-ico acorn --save-dev --legacy-peer-deps
+
+      - name: 🌐 Build Web Assets & Package OTA Bundle (${{ matrix.variant.code }})
+        env:
+          VITE_APP_VARIANT: ${{ matrix.variant.code }}
+        run: |
+          node scripts/build-frozen-icons.cjs
+          npm run build
+          node scripts/obfuscate.cjs || true
+          mkdir -p release-output
+          if [ "${{ matrix.variant.code }}" = "JAM_CUSTOMER_VIP" ]; then
+            (cd dist && zip -r ../release-output/dist-store-pro.zip .)
+          else
+            (cd dist && zip -r ../release-output/dist.zip .)
+          fi
+          node -e "
+          const fs = require('fs');
+          const relConfig = fs.existsSync('release-config.json') ? JSON.parse(fs.readFileSync('release-config.json', 'utf8')) : { version: '1.1.9' };
+          const versionManifest = {
+            version: relConfig.version || '1.1.9',
+            bundleUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist.zip',
+            customerBundleUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist-store-pro.zip',
+            forceFullInstall: Boolean(relConfig.forceFullInstall),
+            releaseNotes: relConfig.releaseNotes || 'الإصدار 1.1.9 — النسخة المستقرة الذهبية',
+            apkUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store.apk',
+            customerApkUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Store-Pro.apk',
+            exeUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store-Setup.exe',
+            updatedAt: new Date().toISOString()
+          };
+          fs.writeFileSync('release-output/version.json', JSON.stringify(versionManifest, null, 2));
+          fs.writeFileSync('public/version.json', JSON.stringify(versionManifest, null, 2));
+          console.log('✅ Generated OTA bundle and version.json:', versionManifest);
+          "
+
+      - name: ⚙️ Setup Capacitor Config (with @capgo/capacitor-updater Self-Hosted OTA)
+        env:
+          VARIANT_CODE: ${{ matrix.variant.code }}
+          VARIANT_NAME_AR: ${{ matrix.variant.name_ar }}
+          VARIANT_PACKAGE_ID: ${{ matrix.variant.package_id }}
+        run: |
+          rm -f capacitor.config.ts
+          node -e "
+          const fs = require('fs');
+          const config = {
+            appId: '${{ matrix.variant.package_id }}',
+            appName: '${{ matrix.variant.name_ar }}',
+            webDir: 'dist',
+            plugins: {
+              SplashScreen: {
+                launchShowDuration: 2000,
+                launchAutoHide: true,
+                backgroundColor: '#05070e',
+                androidSplashResourceName: 'splash',
+                androidScaleType: 'CENTER_CROP',
+                showSpinner: false,
+                splashFullScreen: true,
+                splashImmersive: true
+              },
+              PushNotifications: {
+                presentationOptions: ['badge', 'sound', 'alert']
+              },
+              Camera: {
+                presentationOptions: ['alert']
+              },
+              CapacitorUpdater: {
+                autoUpdate: false,
+                resetWhenUpdate: false
+              }
+            },
+            android: {
+              allowMixedContent: true,
+              captureInput: false,
+              backgroundColor: '#040711'
+            },
+            server: {
+              androidScheme: 'https',
+              hostname: 'localhost',
+              cleartext: true
+            }
+          };
+          fs.writeFileSync('capacitor.config.json', JSON.stringify(config, null, 2));
+          console.log('✅ Wrote variant capacitor.config.json for:', config.appId, config.appName);
+          "
+
+      - name: 📲 Add & Sync Android Platform
+        env:
+          VARIANT_CODE: ${{ matrix.variant.code }}
+          VARIANT_NAME_AR: ${{ matrix.variant.name_ar }}
+          VARIANT_PACKAGE_ID: ${{ matrix.variant.package_id }}
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: 🛠️ Patch AndroidManifest, Tablet/Phone Compatibility, Versioning & Permissions
+        env:
+          VARIANT_CODE: ${{ matrix.variant.code }}
+          VARIANT_NAME_AR: ${{ matrix.variant.name_ar }}
+          VARIANT_PACKAGE_ID: ${{ matrix.variant.package_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node scripts/patch-android-project.cjs
+
+      - name: 🎨 Deploy 1:1 Frozen App Icons & Android Mipmaps
+        run: |
+          node scripts/inject-frozen-icons.cjs ${{ matrix.variant.code }}
+
+      - name: ⚡ Configure Gradle Memory & AndroidX
+        run: |
+          mkdir -p android
+          cat << 'EOF' >> android/gradle.properties
+          org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
+          org.gradle.parallel=true
+          android.useAndroidX=true
+          android.enableJetifier=true
+          android.overridePathCheck=true
+          android.suppressUnsupportedCompileSdk=35
+          EOF
+
+          if [ -f android/gradle/wrapper/gradle-wrapper.properties ]; then
+            sed -i 's/gradle-.*\.zip/gradle-8.9-bin.zip/' android/gradle/wrapper/gradle-wrapper.properties
+            echo "✅ Configured gradle-wrapper.properties to gradle-8.9-bin.zip"
+          fi
+
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/bouncycastle.gradle
+          allprojects {
+              buildscript {
+                  configurations.all {
+                      resolutionStrategy {
+                          force 'org.bouncycastle:bcprov-jdk18on:1.77'
+                          force 'org.bouncycastle:bcpkix-jdk18on:1.77'
+                          force 'org.bouncycastle:bcutil-jdk18on:1.77'
+                      }
+                  }
+              }
+              configurations.all {
+                  resolutionStrategy {
+                      force 'org.bouncycastle:bcprov-jdk18on:1.77'
+                      force 'org.bouncycastle:bcpkix-jdk18on:1.77'
+                      force 'org.bouncycastle:bcutil-jdk18on:1.77'
+                  }
+              }
+          }
+          EOF
+
+          node -e "
+          const fs = require('fs');
+          const rootGradle = 'android/build.gradle';
+          if (fs.existsSync(rootGradle)) {
+            let content = fs.readFileSync(rootGradle, 'utf8');
+            content = 'buildscript {\n    configurations.all {\n        resolutionStrategy {\n            force \"org.bouncycastle:bcprov-jdk18on:1.77\"\n            force \"org.bouncycastle:bcpkix-jdk18on:1.77\"\n            force \"org.bouncycastle:bcutil-jdk18on:1.77\"\n        }\n    }\n}\n' + content;
+            content += '\nallprojects {\n    configurations.all {\n        resolutionStrategy {\n            force \"org.bouncycastle:bcprov-jdk18on:1.77\"\n            force \"org.bouncycastle:bcpkix-jdk18on:1.77\"\n            force \"org.bouncycastle:bcutil-jdk18on:1.77\"\n        }\n    }\n}\n';
+            fs.writeFileSync(rootGradle, content, 'utf8');
+          }
+          const appGradle = 'android/app/build.gradle';
+          if (fs.existsSync(appGradle)) {
+            let content = fs.readFileSync(appGradle, 'utf8');
+            content += '\nconfigurations.all {\n    resolutionStrategy {\n        force \"org.bouncycastle:bcprov-jdk18on:1.77\"\n        force \"org.bouncycastle:bcpkix-jdk18on:1.77\"\n        force \"org.bouncycastle:bcutil-jdk18on:1.77\"\n    }\n}\n';
+            fs.writeFileSync(appGradle, content, 'utf8');
+          }
+          "
+
+      - name: 🔨 Compile Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace || ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 🔑 Load Permanent Unified Release Keystore (Seamless In-Place Updates)
+        run: |
+          if [ -f "resources/jam-unified-release.keystore" ]; then
+            cp resources/jam-unified-release.keystore release.keystore
+            echo "✅ Loaded permanent unified keystore from resources/jam-unified-release.keystore"
+          elif [ -f "resources/jam-unified-keystore.b64" ]; then
+            base64 -d resources/jam-unified-keystore.b64 > release.keystore
+            echo "✅ Restored permanent unified keystore from resources/jam-unified-keystore.b64"
+          else
+            keytool -genkey -v -keystore release.keystore -keyalg RSA -keysize 2048 -validity 10000 -alias jam_alias -storepass jam_secure_password -keypass jam_secure_password -dname "CN=JAM System Pro, OU=Mobile ERP, O=JAM Commercial Systems, L=Sanaa, S=Sanaa, C=YE"
+          fi
+
+      - name: ✍️ Align & Sign APK (${{ matrix.variant.apk_filename }})
+        run: |
+          APKSIGNER=$(find $ANDROID_HOME/build-tools/ -name apksigner | head -n 1)
+          ZIPALIGN=$(find $ANDROID_HOME/build-tools/ -name zipalign | head -n 1)
+          
+          mkdir -p release-output
+          
+          SOURCE_APK=$(find android/app/build/outputs/apk/ -name "*.apk" | head -n 1)
+          echo "Found source APK at: $SOURCE_APK"
+          
+          $ZIPALIGN -p -f -v 4 "$SOURCE_APK" "release-output/temp_aligned.apk"
+          # Sign with explicit v1, v2, v3 schemes enabled for universal Android 7 through 14+ compatibility
+          $APKSIGNER sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --ks release.keystore --ks-key-alias jam_alias --ks-pass pass:jam_secure_password --key-pass pass:jam_secure_password --out "release-output/${{ matrix.variant.apk_filename }}" "release-output/temp_aligned.apk"
+          rm -f "release-output/temp_aligned.apk"
+          $APKSIGNER verify --verbose "release-output/${{ matrix.variant.apk_filename }}"
+          
+          echo "✅ Successfully aligned and signed: release-output/${{ matrix.variant.apk_filename }}"
+
+      - name: 📤 Upload APK Artifact (${{ matrix.variant.artifact_name }})
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: ${{ matrix.variant.artifact_name }}
+          path: release-output/${{ matrix.variant.apk_filename }}
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 🚀 Publish APK & OTA Bundle (dist.zip + version.json) to Public Releases Repo
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          TARGET_RELEASES_REPO: ${{ secrets.RELEASES_REPO_TOKEN != '' && 'a777503191-web/Nambar1-Releases' || github.repository }}
+        shell: bash
+        run: |
+          APP_VER=$(node -p "require('./release-config.json').version || '1.2.2'" 2>/dev/null || echo "1.2.2")
+          TAG_NAME="v${APP_VER}"
+          RELEASE_TITLE="v${APP_VER} - النسخة الرسمية الذهبية (JAM Golden Stable)"
+          RELEASE_NOTES=$(node -p "require('./release-config.json').releaseNotes || 'الإصدار الرسمي v1.2.2'" 2>/dev/null || echo "الإصدار الرسمي v${APP_VER}")
+          RELEASE_NOTES="### 🏆 الإصدار v${APP_VER} — ${RELEASE_NOTES} (Build #${{ github.run_number }})"
+          APK_FILE="release-output/${{ matrix.variant.apk_filename }}"
+          OTA_ZIP="release-output/dist.zip"
+          CUSTOMER_OTA_ZIP="release-output/dist-store-pro.zip"
+          VER_JSON="release-output/version.json"
+
+          UPLOAD_FILES=("$APK_FILE")
+          if [ "${{ matrix.variant.code }}" = "JAM_STORE" ]; then
+            [ -f "$OTA_ZIP" ] && UPLOAD_FILES+=("$OTA_ZIP")
+            [ -f "$VER_JSON" ] && UPLOAD_FILES+=("$VER_JSON")
+          elif [ "${{ matrix.variant.code }}" = "JAM_CUSTOMER_VIP" ]; then
+            [ -f "$CUSTOMER_OTA_ZIP" ] && UPLOAD_FILES+=("$CUSTOMER_OTA_ZIP")
+          fi
+
+          echo "Publishing ${UPLOAD_FILES[*]} to ${TARGET_RELEASES_REPO} release $TAG_NAME..."
+
+          gh release create "$TAG_NAME" "${UPLOAD_FILES[@]}" \
+            --repo "$TARGET_RELEASES_REPO" \
+            --title "$RELEASE_TITLE" \
+            --notes "$RELEASE_NOTES"$'\n\n'"- 🔄 حزم التحديث الهوائي الفوري: \`dist.zip\`, \`dist-store-pro.zip\`, \`version.json\`"$'\n'"- 📱 تطبيق التجار والمتاجر: \`Jam-Store.apk\`"$'\n'"- 📱 تطبيق الزبائن والمواطنين: \`Store-Pro.apk\`"$'\n'"- 💻 برنامج سطح المكتب للويندوز: \`Jam-Store-Setup.exe\`" \
+            --latest || (gh release edit "$TAG_NAME" --repo "$TARGET_RELEASES_REPO" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES" && gh release upload "$TAG_NAME" "${UPLOAD_FILES[@]}" --repo "$TARGET_RELEASES_REPO" --clobber)
+
+          gh release create "latest" "${UPLOAD_FILES[@]}" \
+            --repo "$TARGET_RELEASES_REPO" \
+            --title "Latest - v${APP_VER} النسخة المستقرة الذهبية (JAM Golden Stable)" \
+            --notes "آخر إصدار رسمي مستقر وتحديث هوائي تلقائي (v${APP_VER} - JAM Golden Stable)" || (gh release edit "latest" --repo "$TARGET_RELEASES_REPO" --title "Latest - v${APP_VER} النسخة المستقرة الذهبية (JAM Golden Stable)" && gh release upload "latest" "${UPLOAD_FILES[@]}" --repo "$TARGET_RELEASES_REPO" --clobber)
+
+
+  build-desktop-exe:
+    name: 💻 v1.2.2 - Build Desktop Windows EXE (Jam store v1.2.2)
+    needs: [cleanup-old-releases]
+    if: always() && (needs.cleanup-old-releases.result == 'success' || needs.cleanup-old-releases.result == 'skipped')
+    runs-on: windows-latest
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 📦 Clean Install Dependencies
+        run: |
+          npm install --legacy-peer-deps
+          npm install -D @tailwindcss/oxide-win32-x64-msvc@^4.1.14 lightningcss-win32-x64-msvc@^1.29.1 @rollup/rollup-win32-x64-msvc@^4.63.1 --legacy-peer-deps
+          npm install electron-updater --save --legacy-peer-deps
+          npm install electron@22.3.27 electron-builder@^24.13.3 sharp png-to-ico acorn --save-dev --legacy-peer-deps
+
+      - name: 🌐 Build Web Assets (JAM_STORE Desktop ERP)
+        env:
+          VITE_APP_VARIANT: JAM_STORE
+        run: |
+          npm run build
+          node scripts/obfuscate.cjs || true
+
+      - name: 🎨 Build & Deploy Genuine Multi-Resolution Windows ICO
+        run: |
+          node scripts/build-frozen-icons.cjs
+          node scripts/inject-frozen-icons.cjs JAM_STORE
+
+      - name: ⚙️ Setup Electron & NSIS Packaging Configuration (Windows 7/8/8.1/10/11 + Electron Auto-Updater)
+        shell: bash
+        run: |
+          # 1. Create Hardened Electron Main process script with Loopback Static Server + electron-updater Mini Update Window
+          cat << 'EOF' > electron-main.cjs
+          const { app, BrowserWindow, ipcMain, shell, Menu, screen, session } = require('electron');
+          const path = require('path');
+          const fs = require('fs');
+          const http = require('http');
+
+          let autoUpdater = null;
+          try {
+            ({ autoUpdater } = require('electron-updater'));
+          } catch (_) {}
+
+          // 🛡️ CRITICAL HARDWARE ACCELERATION & GPU FIX FOR WINDOWS 7 / 8 / 8.1 / 10 / 11 (All Desktops & Laptops):
+          app.disableHardwareAcceleration();
+          app.commandLine.appendSwitch('disable-gpu');
+          app.commandLine.appendSwitch('disable-gpu-compositing');
+          app.commandLine.appendSwitch('disable-software-rasterizer');
+          app.commandLine.appendSwitch('disable-gpu-sandbox');
+          app.commandLine.appendSwitch('no-sandbox');
+          app.commandLine.appendSwitch('ignore-gpu-blacklist');
+          app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,CalculateNativeWinOcclusion');
+
+          // Safe local database & storage path for Windows 7-11
+          try {
+            const safeDataDir = path.join(app.getPath('appData'), 'JAM_System_Pro_Data');
+            if (!fs.existsSync(safeDataDir)) {
+              fs.mkdirSync(safeDataDir, { recursive: true });
+            }
+            app.setPath('userData', safeDataDir);
+          } catch (e) {}
+
+          if (process.platform === 'win32') {
+            app.setAppUserModelId('com.jam.store.desktop');
+          }
+
+          let mainWindowRef = null;
+          let miniUpdateWin = null;
+
+          function openMiniUpdateProgressWindow(versionStr) {
+            if (miniUpdateWin && !miniUpdateWin.isDestroyed()) {
+              miniUpdateWin.show();
+              return miniUpdateWin;
+            }
+            miniUpdateWin = new BrowserWindow({
+              width: 430,
+              height: 195,
+              frame: false,
+              resizable: false,
+              alwaysOnTop: true,
+              center: true,
+              backgroundColor: '#05070e',
+              webPreferences: { nodeIntegration: false, contextIsolation: true }
+            });
+            const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><style>
+              *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+              body{font-family:'Segoe UI',Tahoma,sans-serif;background:#05070e;color:#f8fafc;height:100vh;display:flex;flex-direction:column;justify-content:space-between;padding:18px 22px;border:1.5px solid rgba(222,178,56,0.5);border-radius:14px}
+              .row{display:flex;align-items:center;justify-content:space-between}
+              .title{font-size:14px;font-weight:800;color:#fff}
+              .badge{background:rgba(222,178,56,0.2);color:#F2C94C;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;font-family:monospace}
+              .status{font-size:13px;font-weight:700;color:#e2e8f0}
+              .pct{font-size:20px;font-weight:900;color:#F2C94C;font-family:monospace}
+              .track{width:100%;height:12px;background:#0f172a;border-radius:99px;overflow:hidden;border:1px solid rgba(148,163,184,0.25)}
+              .fill{height:100%;width:3%;background:linear-gradient(90deg,#DEB238,#F2C94C,#10b981);transition:width 0.25s}
+              .foot{font-size:11px;color:#34d399;font-weight:700;text-align:center}
+            </style></head><body>
+              <div class="row"><div class="title">التحديث الهوائي التلقائي • JAM System Pro</div><div class="badge" id="v">v${versionStr || 'Next'}</div></div>
+              <div><div class="row" style="margin-bottom:8px"><div class="status" id="st">جاري تحميل التحديث الجديد... 0%</div><div class="pct" id="pc">0%</div></div><div class="track"><div class="fill" id="bar"></div></div></div>
+              <div class="foot" id="ft">سيُعاد تشغيل البرنامج تلقائياً فور اكتمال التحميل دون معالج يدوي</div>
+              <script>window.setPct=function(p,done){var r=Math.round(p||0);document.getElementById('pc').textContent=r+'%';document.getElementById('bar').style.width=Math.max(4,r)+'%';document.getElementById('st').textContent=done?'اكتمل التحميل! جاري إعادة التشغيل التلقائي...':'جاري تحميل التحديث الجديد... '+r+'%';};</script>
+            </body></html>`;
+            miniUpdateWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+            miniUpdateWin.on('closed', () => { miniUpdateWin = null; });
+            return miniUpdateWin;
+          }
+
+          function initElectronAutoUpdater() {
+            if (!autoUpdater) return;
+            try {
+              autoUpdater.autoDownload = true;
+              autoUpdater.autoInstallOnAppQuit = true;
+              autoUpdater.setFeedURL({ provider: 'github', owner: 'a777503191-web', repo: 'Nambar1-Releases' });
+              autoUpdater.on('update-available', (info) => {
+                openMiniUpdateProgressWindow(info && info.version ? info.version : 'جديد');
+              });
+              autoUpdater.on('download-progress', (prog) => {
+                if (!miniUpdateWin || miniUpdateWin.isDestroyed()) openMiniUpdateProgressWindow('جديد');
+                if (miniUpdateWin && !miniUpdateWin.isDestroyed()) {
+                  miniUpdateWin.webContents.executeJavaScript('window.setPct && window.setPct(' + Number(prog.percent || 0) + ', false);').catch(() => {});
+                }
+              });
+              autoUpdater.on('update-downloaded', () => {
+                if (miniUpdateWin && !miniUpdateWin.isDestroyed()) {
+                  miniUpdateWin.webContents.executeJavaScript('window.setPct && window.setPct(100, true);').catch(() => {});
+                }
+                setTimeout(() => {
+                  try { autoUpdater.quitAndInstall(true, true); } catch (_) {}
+                }, 1500);
+              });
+              autoUpdater.on('error', () => {
+                if (miniUpdateWin && !miniUpdateWin.isDestroyed()) {
+                  setTimeout(() => { if (miniUpdateWin && !miniUpdateWin.isDestroyed()) miniUpdateWin.close(); }, 3000);
+                }
+              });
+              setTimeout(() => {
+                autoUpdater.checkForUpdates().catch(() => {});
+              }, 4000);
+            } catch (_) {}
+          }
+
+          ipcMain.handle('ota-check-for-updates', async () => {
+            if (!autoUpdater) return { supported: false };
+            try {
+              autoUpdater.checkForUpdates().catch(() => {});
+              return { supported: true, state: 'checking' };
+            } catch (e) {
+              return { supported: false, error: e.message };
+            }
+          });
+
+          // 🌐 Internal Local Loopback Static Server for 100% Chrome-equivalent Firebase/IndexedDB/Asset loading (Zero White/Black Screen)
+          let staticAppPort = 0;
+          let staticServer = null;
+          const distDir = path.join(__dirname, 'dist');
+          const mimeTypes = {
+            '.html': 'text/html; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.mjs': 'application/javascript; charset=utf-8',
+            '.css': 'text/css; charset=utf-8',
+            '.json': 'application/json; charset=utf-8',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.svg': 'image/svg+xml',
+            '.ico': 'image/x-icon',
+            '.woff': 'font/woff',
+            '.woff2': 'font/woff2',
+            '.ttf': 'font/ttf',
+            '.mp3': 'audio/mpeg',
+            '.wav': 'audio/wav'
+          };
+
+          function startInternalStaticServer() {
+            return new Promise((resolve) => {
+              try {
+                staticServer = http.createServer((req, res) => {
+                  try {
+                    const cleanUrl = decodeURIComponent((req.url || '/').split('?')[0]);
+                    let filePath = path.join(distDir, cleanUrl === '/' ? 'index.html' : cleanUrl);
+                    if (!filePath.startsWith(distDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+                      filePath = path.join(distDir, 'index.html');
+                    }
+                    const ext = path.extname(filePath).toLowerCase();
+                    res.writeHead(200, {
+                      'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+                      'Cache-Control': 'no-cache'
+                    });
+                    fs.createReadStream(filePath).pipe(res);
+                  } catch (err) {
+                    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                    fs.createReadStream(path.join(distDir, 'index.html')).pipe(res);
+                  }
+                });
+                staticServer.on('error', () => resolve(0));
+                staticServer.listen(0, '127.0.0.1', () => {
+                  const addr = staticServer.address();
+                  staticAppPort = addr && typeof addr === 'object' ? addr.port : 0;
+                  resolve(staticAppPort);
+                });
+              } catch (_) {
+                resolve(0);
+              }
+            });
+          }
+
+          // 🛰️ Local Master Hub Server on Port 8765 for LAN POS Sync
+          let hubServer = null;
+          const hubCache = { orders: [], syncItems: [], updatedAt: Date.now() };
+          function startLocalMasterHub() {
+            try {
+              hubServer = http.createServer((req, res) => {
+                res.setHeader('Access-Control-Allow-Origin', '*');
+                res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+                res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+                if (req.method === 'OPTIONS') {
+                  res.writeHead(200);
+                  res.end();
+                  return;
+                }
+                if (req.url === '/health' || req.url === '/api/hub/status' || req.url === '/') {
+                  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                  res.end(JSON.stringify({ status: 'ok', service: 'JAM Master Hub', version: '1.1.9', port: 8765, timestamp: Date.now() }));
+                  return;
+                }
+                if (req.method === 'POST') {
+                  let body = '';
+                  req.on('data', chunk => { body += chunk; });
+                  req.on('end', () => {
+                    try {
+                      const parsed = JSON.parse(body || '{}');
+                      hubCache.syncItems.unshift({ ...parsed, receivedAt: Date.now() });
+                      if (hubCache.syncItems.length > 500) hubCache.syncItems.length = 500;
+                    } catch (_) {}
+                    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                    res.end(JSON.stringify({ success: true, timestamp: Date.now() }));
+                  });
+                  return;
+                }
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ status: 'ok', items: hubCache.syncItems.slice(0, 100) }));
+              });
+              hubServer.on('error', () => {});
+              hubServer.listen(8765, '0.0.0.0');
+            } catch (_) {}
+          }
+
+          function createWindow (port) {
+            Menu.setApplicationMenu(null);
+
+            let initWidth = 1280;
+            let initHeight = 768;
+            try {
+              const primaryDisplay = screen.getPrimaryDisplay();
+              if (primaryDisplay && primaryDisplay.workAreaSize) {
+                initWidth = Math.min(1440, Math.max(800, primaryDisplay.workAreaSize.width));
+                initHeight = Math.min(900, Math.max(600, primaryDisplay.workAreaSize.height));
+              }
+            } catch (_) {}
+
+            const win = new BrowserWindow({
+              width: initWidth,
+              height: initHeight,
+              minWidth: 800,
+              minHeight: 600,
+              center: true,
+              show: false,
+              backgroundColor: '#040711',
+              webPreferences: {
+                preload: fs.existsSync(path.join(__dirname, 'preload.cjs')) ? path.join(__dirname, 'preload.cjs') : undefined,
+                nodeIntegration: false,
+                contextIsolation: true,
+                sandbox: false,
+                webSecurity: false,
+                devTools: false
+              },
+              title: "Jam store v1.2.2",
+              autoHideMenuBar: true
+            });
+
+            mainWindowRef = win;
+            win.setMenuBarVisibility(false);
+
+            // 🛡️ Auto-grant all system permissions (Camera, Microphone, Notifications, Geolocation, Clipboard, Media, Storage, Printing)
+            try {
+              if (session && session.defaultSession) {
+                session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+                  callback(true);
+                });
+                session.defaultSession.setPermissionCheckHandler(() => true);
+              }
+            } catch (_) {}
+
+            // 🛡️ Block DevTools & Source Inspection Shortcuts in Production EXE
+            win.webContents.on('before-input-event', (event, input) => {
+              const key = (input.key || '').toUpperCase();
+              if (
+                key === 'F12' ||
+                (input.control && input.shift && (key === 'I' || key === 'J' || key === 'C')) ||
+                (input.control && key === 'U')
+              ) {
+                event.preventDefault();
+              }
+            });
+
+            const targetUrl = port > 0 ? `http://127.0.0.1:${port}/` : null;
+            if (targetUrl) {
+              win.loadURL(targetUrl).catch(() => {
+                win.loadFile(path.join(__dirname, 'dist', 'index.html'));
+              });
+            } else {
+              win.loadFile(path.join(__dirname, 'dist', 'index.html'));
+            }
+
+            win.once('ready-to-show', () => {
+              win.maximize();
+              win.show();
+            });
+
+            setTimeout(() => {
+              if (!win.isDestroyed() && !win.isVisible()) {
+                win.maximize();
+                win.show();
+              }
+            }, 1200);
+
+            win.webContents.on('did-fail-load', () => {
+              setTimeout(() => {
+                if (!win.isDestroyed()) {
+                  win.loadFile(path.join(__dirname, 'dist', 'index.html'));
+                }
+              }, 400);
+            });
+
+            win.webContents.on('render-process-gone', () => {
+              setTimeout(() => {
+                if (!win.isDestroyed()) {
+                  win.reload();
+                }
+              }, 400);
+            });
+
+            win.webContents.on('devtools-opened', () => {
+              win.webContents.closeDevTools();
+            });
+
+            win.webContents.setWindowOpenHandler(({ url }) => {
+              if (
+                !url ||
+                url === 'about:blank' ||
+                url.startsWith('about:') ||
+                url.includes('accounts.google.com') ||
+                url.includes('googleapis.com')
+              ) {
+                return { action: 'allow' };
+              }
+              shell.openExternal(url);
+              return { action: 'deny' };
+            });
+          }
+
+          app.whenReady().then(async () => {
+            startLocalMasterHub();
+            const port = await startInternalStaticServer();
+            createWindow(port);
+            initElectronAutoUpdater();
+
+            app.on('activate', () => {
+              if (BrowserWindow.getAllWindows().length === 0) createWindow(port);
+            });
+          });
+
+          app.on('window-all-closed', () => {
+            if (hubServer) { try { hubServer.close(); } catch (_) {} }
+            if (staticServer) { try { staticServer.close(); } catch (_) {} }
+            if (process.platform !== 'darwin') app.quit();
+          });
+          EOF
+
+          # 2. Configure package.json for Electron Builder with GitHub Releases Publish Metadata (generates latest.yml)
+          node -e "
+          const fs = require('fs');
+          const relConfig = fs.existsSync('release-config.json') ? JSON.parse(fs.readFileSync('release-config.json', 'utf8')) : { version: '1.1.9' };
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.name = 'jam-store';
+          pkg.version = relConfig.version || '1.1.9';
+          pkg.author = 'Jam store';
+          pkg.description = 'Jam store Desktop Standalone POS & ERP System';
+          pkg.main = 'electron-main.cjs';
+          pkg.dependencies = pkg.dependencies || {};
+          pkg.dependencies['electron-updater'] = '^6.1.7';
+          pkg.devDependencies = pkg.devDependencies || {};
+          pkg.devDependencies['electron'] = '22.3.27';
+          pkg.devDependencies['electron-builder'] = '^24.13.3';
+          pkg.scripts = pkg.scripts || {};
+          pkg.scripts['electron:build'] = 'electron-builder --win --publish never';
+          
+          pkg.build = {
+            appId: 'com.jam.store.desktop',
+            productName: 'Jam store',
+            publish: [
+              {
+                provider: 'github',
+                owner: 'a777503191-web',
+                repo: 'Nambar1-Releases',
+                releaseType: 'release'
+              }
+            ],
+            compression: 'normal',
+            forceCodeSigning: false,
+            asar: false,
+            directories: {
+              output: 'dist-desktop',
+              buildResources: 'build'
+            },
+            files: [
+              'dist/**/*',
+              'electron-main.cjs',
+              'preload.cjs',
+              'package.json'
+            ],
+            win: {
+              icon: 'build/icon.ico',
+              sign: null,
+              verifyUpdateCodeSignature: false,
+              target: [
+                {
+                  target: 'nsis',
+                  arch: ['x64', 'ia32']
+                }
+              ]
+            },
+            nsis: {
+              oneClick: false,
+              allowElevation: true,
+              allowToChangeInstallationDirectory: true,
+              perMachine: false,
+              deleteAppDataOnUninstall: false,
+              differentialPackage: true,
+              runAfterFinish: true,
+              createDesktopShortcut: true,
+              createStartMenuShortcut: true,
+              shortcutName: 'Jam store',
+              artifactName: 'Jam-Store-Setup.exe'
+            }
+          };
+          
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          "
+
+      - name: 🔨 Compile Windows NSIS Installer (.exe + latest.yml)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm run electron:build
+
+      - name: 📤 Upload Windows Setup Installer EXE & latest.yml Artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Jam-Store-Windows-Setup-EXE
+          path: |
+            dist-desktop/*.exe
+            dist-desktop/latest.yml
+            dist-desktop/*.blockmap
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 🚀 Publish Windows EXE & latest.yml to Public Releases Repo
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN || github.token }}
+          TARGET_RELEASES_REPO: ${{ secrets.RELEASES_REPO_TOKEN != '' && 'a777503191-web/Nambar1-Releases' || github.repository }}
+        shell: bash
+        run: |
+          APP_VER=$(node -p "require('./release-config.json').version || '1.2.2'" 2>/dev/null || echo "1.2.2")
+          TAG_NAME="v${APP_VER}"
+          RELEASE_TITLE="v${APP_VER} - النسخة الرسمية الذهبية (JAM Golden Stable)"
+          RELEASE_NOTES=$(node -p "require('./release-config.json').releaseNotes || 'الإصدار الرسمي v1.2.2'" 2>/dev/null || echo "الإصدار الرسمي v${APP_VER}")
+          RELEASE_NOTES="### 🏆 الإصدار v${APP_VER} — ${RELEASE_NOTES} (Build #${{ github.run_number }})"
+
+          EXE_FILE=$(find dist-desktop -name "*.exe" | head -n 1)
+          LATEST_YML=$(find dist-desktop -name "latest.yml" | head -n 1)
+          BLOCKMAP_FILE=$(find dist-desktop -name "*.blockmap" | head -n 1)
+
+          DESKTOP_ASSETS=()
+          [ -n "$EXE_FILE" ] && DESKTOP_ASSETS+=("$EXE_FILE")
+          [ -n "$LATEST_YML" ] && DESKTOP_ASSETS+=("$LATEST_YML")
+          [ -n "$BLOCKMAP_FILE" ] && DESKTOP_ASSETS+=("$BLOCKMAP_FILE")
+
+          echo "Publishing ${DESKTOP_ASSETS[*]} to ${TARGET_RELEASES_REPO} release $TAG_NAME..."
+
+          if [ ${#DESKTOP_ASSETS[@]} -gt 0 ]; then
+            gh release create "$TAG_NAME" "${DESKTOP_ASSETS[@]}" \
+              --repo "$TARGET_RELEASES_REPO" \
+              --title "$RELEASE_TITLE" \
+              --notes "$RELEASE_NOTES"$'\n\n'"- 🔄 حزم التحديث الهوائي الفوري: \`dist.zip\`, \`dist-store-pro.zip\`, \`version.json\`, \`latest.yml\`"$'\n'"- 📱 تطبيق التجار والمتاجر: \`Jam-Store.apk\`"$'\n'"- 📱 تطبيق الزبائن والمواطنين: \`Store-Pro.apk\`"$'\n'"- 💻 برنامج سطح المكتب للويندوز: \`Jam-Store-Setup.exe\`" \
+              --latest || (gh release edit "$TAG_NAME" --repo "$TARGET_RELEASES_REPO" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES" && gh release upload "$TAG_NAME" "${DESKTOP_ASSETS[@]}" --repo "$TARGET_RELEASES_REPO" --clobber)
+
+            gh release create "latest" "${DESKTOP_ASSETS[@]}" \
+              --repo "$TARGET_RELEASES_REPO" \
+              --title "Latest - v${APP_VER} النسخة المستقرة الذهبية (JAM Golden Stable)" \
+              --notes "آخر إصدار رسمي مستقر وتحديث هوائي تلقائي (v${APP_VER} - JAM Golden Stable)" || (gh release edit "latest" --repo "$TARGET_RELEASES_REPO" --title "Latest - v${APP_VER} النسخة المستقرة الذهبية (JAM Golden Stable)" && gh release upload "latest" "${DESKTOP_ASSETS[@]}" --repo "$TARGET_RELEASES_REPO" --clobber)
+          fi
+
+  deploy-nambar1-website:
+    name: 🌐 v1.2.2 - Deploy Nambar 1 Corporate Website & OTA Mirror (v1.2.2)
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 📦 Install Dependencies
+        run: |
+          npm install --legacy-peer-deps
+
+      - name: 🌐 Build Nambar 1 Corporate Website & OTA Mirror Assets
+        env:
+          VITE_APP_VARIANT: JAM_STORE
+        run: |
+          npm run build
+          (cd dist && zip -r ../ota-dist.zip .)
+          mv ota-dist.zip dist/dist.zip
+          node -e "
+          const fs = require('fs');
+          const relConfig = fs.existsSync('release-config.json') ? JSON.parse(fs.readFileSync('release-config.json', 'utf8')) : { version: '1.1.9' };
+          const manifest = {
+            version: relConfig.version || '1.1.9',
+            bundleUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist.zip',
+            customerBundleUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/dist-store-pro.zip',
+            forceFullInstall: Boolean(relConfig.forceFullInstall),
+            releaseNotes: relConfig.releaseNotes || 'الإصدار 1.1.9 — النسخة المستقرة الذهبية',
+            apkUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store.apk',
+            customerApkUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Store-Pro.apk',
+            exeUrl: 'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store-Setup.exe',
+            updatedAt: new Date().toISOString()
+          };
+          fs.writeFileSync('dist/version.json', JSON.stringify(manifest, null, 2));
+          "
+          cp dist/index.html dist/404.html || true
+          touch dist/.nojekyll
+
+      - name: ⚙️ Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+
+      - name: 📤 Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+      - name: 🚀 Deploy to GitHub Pages (Free Official Domain)
+        id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
