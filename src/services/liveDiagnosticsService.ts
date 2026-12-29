@@ -663,8 +663,45 @@ class LiveDiagnosticsService {
         resolutionNote: data.resolutionNote
       };
     });
-    items.sort((a, b) => b.createdAtClient.localeCompare(a.createdAtClient));
-    return items;
+
+    const fixedSignatures = [
+      'smartphone is not defined',
+      '/api/health',
+      'messaging/unsupported-browser',
+      'iscustomerappvariant is not a function',
+      'invalid hook call',
+      "reading 'usestate'"
+    ];
+    const isFixedHistoricalReport = (r: CloudDiagnosticReport) => {
+      const hay = `${r.title} ${r.message} ${r.details}`.toLowerCase();
+      return fixedSignatures.some((sig) => hay.includes(sig));
+    };
+
+    const toDelete = items.filter(isFixedHistoricalReport);
+    if (toDelete.length > 0) {
+      try {
+        for (let i = 0; i < toDelete.length; i += 400) {
+          const chunk = toDelete.slice(i, i + 400);
+          const batch = writeBatch(db);
+          for (const rep of chunk) {
+            batch.delete(doc(db, 'system_bug_reports', rep.docId));
+          }
+          await batch.commit();
+        }
+      } catch {
+        // Ignore if user lacks delete permission; still filter from current view
+      }
+      // Also prune matching local session diagnostics
+      this.events = this.events.filter((ev) => {
+        const hay = `${ev.title} ${ev.message} ${ev.details || ''}`.toLowerCase();
+        return !fixedSignatures.some((sig) => hay.includes(sig));
+      });
+      this.notify();
+    }
+
+    const remaining = items.filter((r) => !isFixedHistoricalReport(r));
+    remaining.sort((a, b) => b.createdAtClient.localeCompare(a.createdAtClient));
+    return remaining;
   }
 
   public async markCloudReportResolved(

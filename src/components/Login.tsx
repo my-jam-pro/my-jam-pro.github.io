@@ -14,8 +14,7 @@ import {
   Send,
   Video,
   Globe,
-  Calendar,
-  RefreshCw
+  Calendar
 } from 'lucide-react';
 import { useConnectivity } from '../hooks/useConnectivity';
 import JAMLogoSVG from './JAMLogoSVG';
@@ -28,8 +27,6 @@ import { getDeviceId } from '../services/quotaAndOfflineEngine';
 import { useAppLinks } from '../services/appLinksService';
 import merchantLoginBanner from '../assets/images/merchant_login_banner.png';
 import { MEAS_LEGAL_CONFIG, navigateToLegalPage } from '../config/measLegalConfig';
-import { dualOtaUpdateService, DualOtaStatus } from '../services/dualOtaUpdateService';
-import releaseConfig from '../../release-config.json';
 
 const WhatsAppSVG = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -72,14 +69,6 @@ export default function Login({
   const [showForgotNotice, setShowForgotNotice] = useState(false);
   const isOnline = useConnectivity();
   const { links: officialLinks } = useAppLinks();
-  const [otaStatus, setOtaStatus] = useState<DualOtaStatus>(() => dualOtaUpdateService.getStatus());
-
-  useEffect(() => {
-    const unsub = dualOtaUpdateService.subscribe(setOtaStatus);
-    return () => unsub();
-  }, []);
-
-  const currentOtaVersion = String(releaseConfig?.version || otaStatus.currentVersion || '1.2.4').trim();
 
   // Live Today's Date (Gregorian + Hijri) & Real-Time Clock
   const [liveTime, setLiveTime] = useState<string>('');
@@ -245,8 +234,8 @@ export default function Login({
             </p>
           </div>
           
-          {/* Real-time Connectivity & Live OTA Version Confirmation Strip */}
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          {/* Real-time Connectivity Badge */}
+          <div className="mt-2 flex items-center justify-center gap-2">
             {isOnline ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] sm:text-xs font-bold rounded-full shadow-[0_0_10px_rgba(16,185,129,0.2)]">
                 <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
@@ -258,33 +247,6 @@ export default function Login({
                 الوضع غير المتصل
               </span>
             )}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (otaStatus.state === 'bundle-ready') {
-                  dualOtaUpdateService.applyStagedUpdateImmediately();
-                } else {
-                  dualOtaUpdateService.checkForUpdates({ silent: false }).catch(() => {});
-                }
-              }}
-              id="login-ota-live-badge"
-              className="inline-flex items-center gap-1.5 px-3 py-0.5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 hover:from-amber-500/35 hover:to-yellow-400/30 border border-amber-400/60 text-amber-200 text-[10px] sm:text-xs font-black rounded-full shadow-[0_0_14px_rgba(245,158,11,0.3)] transition-all cursor-pointer active:scale-95"
-              title="اضغط للتحقق من التحديث الهوائي الفوري"
-            >
-              {otaStatus.state === 'checking' || otaStatus.state === 'downloading-bundle' ? (
-                <RefreshCw className="w-3 h-3 text-amber-300 animate-spin" />
-              ) : (
-                <Sparkles className="w-3 h-3 text-amber-300" />
-              )}
-              <span>
-                {otaStatus.state === 'bundle-ready'
-                  ? `تفعيل التحديث v${otaStatus.latestVersion} الآن`
-                  : otaStatus.state === 'downloading-bundle'
-                  ? `جاري التحديث الهوائي ${otaStatus.progressPercent}%`
-                  : `الإصدار المحدث v${currentOtaVersion} • تحديث هوائي`}
-              </span>
-            </button>
           </div>
         </div>
 

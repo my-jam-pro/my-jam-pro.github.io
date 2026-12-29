@@ -555,7 +555,10 @@ export const getCloudServerTime = async () => {
       typeof window !== 'undefined' &&
       typeof navigator !== 'undefined' &&
       navigator.onLine &&
+      !(window as any).Capacitor?.isNativePlatform?.() &&
       !window.location.origin.includes('capacitor://') &&
+      window.location.origin !== 'https://localhost' &&
+      !window.location.hostname.endsWith('github.io') &&
       !window.location.protocol.startsWith('file');
 
     if (canQuerySameOriginHealth) {

@@ -360,15 +360,28 @@ if (typeof window !== 'undefined') {
 export const auth = getAuth();
 export const storage = getStorage(app);
 
-// Initialize Messaging (browser only)
+// Initialize Messaging (supported desktop/mobile web browsers only — never inside Capacitor Android/iOS WebView)
 let messaging: Messaging | null = null;
 try {
-  // Check if messaging is supported
-  if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as any).Capacitor?.isNativePlatform?.() ||
+        window.location.origin.includes('capacitor://') ||
+        window.location.origin === 'https://localhost'
+    );
+  const hasWebPushApis =
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window &&
+    typeof indexedDB !== 'undefined';
+
+  if (!isCapacitorNative && hasWebPushApis) {
     messaging = getMessaging(app);
   }
-} catch (e) {
-  // messaging not supported in this environment
+} catch {
+  messaging = null;
 }
 export { messaging };
 

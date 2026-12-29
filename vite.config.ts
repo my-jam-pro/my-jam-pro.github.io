@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(__dirname, '.'),
         'firebase/firestore': path.resolve(__dirname, './src/firebase-wrapper.ts'),
+        'react': path.resolve(__dirname, 'node_modules/react'),
+        'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
       },
     },
     optimizeDeps: {
@@ -77,15 +79,25 @@ export default defineConfig(({ mode }) => {
         maxParallelFileOps: 2,
         output: {
           manualChunks(id) {
-            if (!id.includes('node_modules')) return;
-            if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase';
-            if (id.includes('xlsx')) return 'vendor-xlsx';
-            if (id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
-            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
-            if (id.includes('html5-qrcode') || id.includes('@zxing') || id.includes('jsbarcode')) return 'vendor-scanner';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
-            if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) return 'vendor-react';
+            const normalized = id.replace(/\\/g, '/');
+            if (!normalized.includes('/node_modules/')) return;
+            if (normalized.includes('/node_modules/firebase/') || normalized.includes('/node_modules/@firebase/')) return 'vendor-firebase';
+            if (normalized.includes('/node_modules/xlsx/')) return 'vendor-xlsx';
+            if (normalized.includes('/node_modules/jspdf') || normalized.includes('/node_modules/html2canvas/')) return 'vendor-pdf';
+            if (normalized.includes('/node_modules/recharts/') || normalized.includes('/node_modules/d3-')) return 'vendor-charts';
+            if (normalized.includes('/node_modules/html5-qrcode/') || normalized.includes('/node_modules/@zxing/') || normalized.includes('/node_modules/jsbarcode/')) return 'vendor-scanner';
+            if (normalized.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+            if (normalized.includes('/node_modules/motion/') || normalized.includes('/node_modules/framer-motion/')) return 'vendor-motion';
+            if (
+              normalized.includes('/node_modules/react/') ||
+              normalized.includes('/node_modules/react-dom/') ||
+              normalized.includes('/node_modules/scheduler/') ||
+              normalized.includes('/node_modules/react-is/') ||
+              normalized.includes('/node_modules/use-sync-external-store/') ||
+              normalized.includes('/node_modules/react-router')
+            ) {
+              return 'vendor-react';
+            }
           },
         },
       },

@@ -138,6 +138,28 @@ class EnvironmentService {
   }
 
   /**
+   * Detect whether the running app build or session is the Customer VIP (Store Pro) variant
+   */
+  public isCustomerAppVariant(): boolean {
+    try {
+      const envVariant = String((import.meta as any).env?.VITE_APP_VARIANT || '').trim().toUpperCase();
+      if (envVariant === 'JAM_CUSTOMER_VIP' || envVariant === 'JAM_PORTAL') {
+        return true;
+      }
+      if (typeof window !== 'undefined') {
+        const storedVariant = String(localStorage.getItem('jam_app_variant') || '').trim().toUpperCase();
+        if (storedVariant === 'JAM_CUSTOMER_VIP') return true;
+        const hash = String(window.location.hash || '').toLowerCase();
+        const pathname = String(window.location.pathname || '').toLowerCase();
+        if (hash.includes('/portal') || pathname.startsWith('/portal')) {
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  }
+
+  /**
    * Current app build information (single source of truth from release-config.json + active OTA bundle)
    */
   public getVersionInfo() {
@@ -156,7 +178,7 @@ class EnvironmentService {
       version: effectiveVer,
       minSupported: this.minSupportedVersion,
       env: this.currentEnv,
-      buildDate: '2026-12-13',
+      buildDate: '2026-12-30',
     };
   }
 }

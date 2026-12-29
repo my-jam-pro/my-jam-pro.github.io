@@ -234,12 +234,14 @@ try {
               const trimmed = text.trim();
               
               if (trimmed.startsWith('<') || trimmed.toLowerCase().startsWith('<!doctype')) {
-                liveDiagnosticsService.recordNetworkIssue({
-                  url: urlStr,
-                  method: init?.method || 'GET',
-                  status: response.status,
-                  reason: 'أعاد الخادم HTML بدلاً من JSON'
-                });
+                if (!urlStr.includes('/api/health')) {
+                  liveDiagnosticsService.recordNetworkIssue({
+                    url: urlStr,
+                    method: init?.method || 'GET',
+                    status: response.status,
+                    reason: 'أعاد الخادم HTML بدلاً من JSON'
+                  });
+                }
                 return {
                   success: false,
                   cached: false,

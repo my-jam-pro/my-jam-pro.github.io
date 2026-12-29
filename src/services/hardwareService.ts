@@ -134,13 +134,23 @@ export const hardwareService = {
     let speed = connection?.downlink || 10;
     let type = connection?.effectiveType || (isOnline ? 'wifi/fast' : 'offline');
 
-    // Ping check for 100% genuine latency
-    try {
-      const start = performance.now();
-      await fetch('/api/health', { method: 'HEAD', cache: 'no-store' });
-      rtt = Math.round(performance.now() - start);
-    } catch {
-      // Offline fallback
+    // Ping check for 100% genuine latency (only when hosted on an Express server, never on static GitHub Pages or Capacitor APK)
+    const hasSameOriginBackend =
+      typeof window !== 'undefined' &&
+      !Capacitor.isNativePlatform() &&
+      window.location.origin !== 'https://localhost' &&
+      !window.location.hostname.endsWith('github.io') &&
+      !window.location.origin.includes('capacitor://') &&
+      !window.location.protocol.startsWith('file');
+
+    if (hasSameOriginBackend) {
+      try {
+        const start = performance.now();
+        await fetch('/api/health', { method: 'HEAD', cache: 'no-store' });
+        rtt = Math.round(performance.now() - start);
+      } catch {
+        // Offline fallback
+      }
     }
 
     return {

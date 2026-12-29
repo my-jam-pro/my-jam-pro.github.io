@@ -825,28 +825,38 @@ function MainSystemApp() {
     };
     window.addEventListener('message', handleSWMessage);
 
-    if (messaging) {
-      const unsubscribe = onMessage(messaging, (payload) => {
-        console.log('Message received in foreground: ', payload);
-        
-        let callerName = '';
-        let roomId = '';
-        
-        if (payload.data && (payload.data.type === 'INCOMING_CALL' || payload.data.type === 'call_signal' || payload.data.action === 'call')) {
-          callerName = payload.data.callerName || 'عميل أو مورد جديد';
-          roomId = payload.data.roomId || 'auto_room';
-          setIncomingCall({ callerName, roomId });
-          return;
-        }
+    const isNativeCapacitor =
+      typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
 
-        if (payload.notification) {
-          // [MUTED & SILENCED FOR FOCUS BLOCK]
-          console.log('Foreground notification muted:', payload.notification);
-        }
-      });
+    if (messaging && !isNativeCapacitor) {
+      let unsubscribe: (() => void) | null = null;
+      try {
+        unsubscribe = onMessage(messaging, (payload) => {
+          console.log('Message received in foreground: ', payload);
+          
+          let callerName = '';
+          let roomId = '';
+          
+          if (payload.data && (payload.data.type === 'INCOMING_CALL' || payload.data.type === 'call_signal' || payload.data.action === 'call')) {
+            callerName = payload.data.callerName || 'عميل أو مورد جديد';
+            roomId = payload.data.roomId || 'auto_room';
+            setIncomingCall({ callerName, roomId });
+            return;
+          }
+
+          if (payload.notification) {
+            // [MUTED & SILENCED FOR FOCUS BLOCK]
+            console.log('Foreground notification muted:', payload.notification);
+          }
+        });
+      } catch {
+        unsubscribe = null;
+      }
       return () => {
         window.removeEventListener('message', handleSWMessage);
-        unsubscribe();
+        try {
+          unsubscribe?.();
+        } catch {}
       };
     }
     return () => {
