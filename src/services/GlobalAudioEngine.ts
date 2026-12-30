@@ -57,11 +57,11 @@ class GlobalAudioEngineService {
   private listeners: Set<AudioListener> = new Set();
 
   private wakeLock: any = null;
-  private audioCtx: AudioContext | null = null;
-  private keepAliveOsc: OscillatorNode | null = null;
-  private keepAliveGain: GainNode | null = null;
   private pausedByExternalAudioFocus: boolean = false;
   private isInternalPause: boolean = false;
+  private lastPlayInitiatedAt: number = 0;
+  private boundVideoElements: WeakSet<HTMLVideoElement> = new WeakSet();
+  private pendingVideoAutoPlay: boolean = false;
 
   private state: GlobalAudioState = {
     hasMedia: false,
@@ -112,35 +112,15 @@ class GlobalAudioEngineService {
     });
   }
 
-  public syncExternalMediaNotification(title: string, artist: string, isPlaying: boolean) {
-    try {
-      if (!unifiedNotificationService.isChannelEnabled('media_playback_channel') || !this.state.allowNotificationShade) {
-        this.stopNativeMediaNotification();
-        return;
-      }
-      const isStorePro = detectCurrentAppTarget() === 'store_pro';
-      const resolvedArtist = artist || (isStorePro ? 'Store pro - مشغل الموسيقى' : 'Jam store - مشغل الوسائط');
-      const resolvedTitle = title || 'مشغل الموسيقى والوسائط';
-      const bridge = typeof window !== 'undefined' ? (window as any).AndroidNativeBridge : null;
-      if (bridge && typeof bridge.updateMediaPlaybackNotification === 'function') {
-        DevicePermissionsService.checkRealPermissionStatus('notifications')
-          .then(async (st) => {
-            if (st === 'granted') {
-              bridge.updateMediaPlaybackNotification(resolvedTitle, resolvedArtist, Boolean(isPlaying));
-              return;
-            }
-            if (isPlaying && st === 'prompt') {
-              const req = await DevicePermissionsService.requestRealPermission('notifications', {
-                openSettingsIfGrantedOrDenied: false,
-              });
-              if (req.granted) {
-                bridge.updateMediaPlaybackNotification(resolvedTitle, resolvedArtist, true);
-              }
-            }
-          })
-          .catch(() => {});
-      }
-    } catch (_) {}
+  public syncExternalMediaNotification(_title: string, _artist: string, _isPlaying: boolean) {
+    // On Android WebView, calling AndroidNativeBridge.updateMediaPlaybackNotification invokes
+    // MainActivity.requestAppAudioFocus(), which steals AudioFocus away from Chromium WebView's
+    // HTML5 <audio>/<video> element and immediately pauses playback!
+    // Native Android notification-shade & lock-screen controls are already handled cleanly by
+    // navigator.mediaSession without stealing WebView AudioFocus.
+    if (!this.state.allowNotificationShade) {
+      this.stopNativeMediaNotification();
+    }
   }
 
   public stopNativeMediaNotification() {
@@ -196,8 +176,12 @@ class GlobalAudioEngineService {
   private initAudioFocusAndInterruptionListeners() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-    // 1. Native Android AudioFocus loss (when YouTube, WhatsApp voice note, Phone call, or another music app starts playing)
+    // 1. Native Android AudioFocus loss: ignore self-triggered focus loss fired right after play()
+    // when Chromium WebView claims AudioFocus for its own <audio>/<video> element
     window.addEventListener('jam-audio-focus-lost', () => {
+      if (Date.now() - this.lastPlayInitiatedAt < 4000) {
+        return;
+      }
       this.pausedByExternalAudioFocus = true;
       this.pause(true);
       this.stopAllOtherDomMedia(null);
@@ -242,12 +226,9 @@ class GlobalAudioEngineService {
   }
 
   private requestNativeAudioFocus() {
-    try {
-      const bridge = typeof window !== 'undefined' ? (window as any).AndroidNativeBridge : null;
-      if (bridge && typeof bridge.requestAudioFocus === 'function') {
-        bridge.requestAudioFocus();
-      }
-    } catch {}
+    // Intentionally no-op: Chromium WebView manages Android AudioFocus natively for HTML5 <audio>/<video>.
+    // Calling AndroidNativeBridge.requestAudioFocus() from MainActivity creates a second AudioFocus
+    // listener that conflicts with WebView and causes Android to immediately pause playback.
   }
 
   private abandonNativeAudioFocus() {
@@ -282,40 +263,11 @@ class GlobalAudioEngineService {
   }
 
   private startAudioKeepAlive() {
-    try {
-      if (!this.audioCtx) {
-        const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioCtxClass) {
-          this.audioCtx = new AudioCtxClass();
-        }
-      }
-      if (this.audioCtx && this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
-      }
-      if (this.audioCtx && !this.keepAliveOsc) {
-        this.keepAliveOsc = this.audioCtx.createOscillator();
-        this.keepAliveGain = this.audioCtx.createGain();
-        this.keepAliveOsc.frequency.setValueAtTime(40, this.audioCtx.currentTime);
-        this.keepAliveGain.gain.setValueAtTime(0.00001, this.audioCtx.currentTime);
-        this.keepAliveOsc.connect(this.keepAliveGain);
-        this.keepAliveGain.connect(this.audioCtx.destination);
-        this.keepAliveOsc.start();
-      }
-    } catch (err) {
-      console.warn('Keep-alive oscillator error:', err);
-    }
+    // No-op: running an extra silent WebAudio oscillator competes with <audio>/<video> on Android WebView.
   }
 
   private stopAudioKeepAlive() {
-    try {
-      if (this.keepAliveOsc) {
-        this.keepAliveOsc.stop();
-        this.keepAliveOsc.disconnect();
-        this.keepAliveOsc = null;
-      }
-    } catch (e) {
-      console.warn('Stop keep-alive error:', e);
-    }
+    // No-op
   }
 
   private async requestWakeLock() {
@@ -597,12 +549,43 @@ class GlobalAudioEngineService {
     this.state.duration = 0;
     this.state.rotationAngle = 0;
 
-    if (this.isVideo && this.videoEl) {
-      this.bindVideoElement(this.videoEl);
-    } else if (this.audioEl) {
+    this.isInternalPause = true;
+    try {
+      if (this.audioEl && !this.audioEl.paused) {
+        this.audioEl.pause();
+      }
+      if (this.videoEl && !this.videoEl.paused) {
+        this.videoEl.pause();
+      }
+    } catch {} finally {
+      this.isInternalPause = false;
+    }
+
+    if (this.isVideo) {
+      if (this.videoEl) {
+        this.pendingVideoAutoPlay = true;
+        this.bindVideoElement(this.videoEl);
+        this.updateMediaSession();
+        this.notify();
+        this.play();
+      } else {
+        // Wait for <video ref={videoRef} /> to mount, then bindVideoElement will immediately start playback
+        this.pendingVideoAutoPlay = true;
+        this.activeMediaEl = null;
+        this.updateMediaSession();
+        this.notify();
+      }
+      return;
+    }
+
+    this.pendingVideoAutoPlay = false;
+    if (this.audioEl) {
+      this.audioEl.removeAttribute('crossorigin');
       this.audioEl.src = this.mediaUrl;
       this.audioEl.volume = this.state.volume;
+      this.audioEl.muted = this.state.isMuted;
       this.audioEl.playbackRate = this.state.playbackRate;
+      this.audioEl.load();
       this.activeMediaEl = this.audioEl;
     }
 
@@ -775,40 +758,109 @@ class GlobalAudioEngineService {
 
   public bindVideoElement(videoEl: HTMLVideoElement | null) {
     this.videoEl = videoEl;
-    if (this.isVideo && videoEl && this.mediaUrl) {
-      const wasPlaying = this.state.isPlaying;
-      const currentPos = this.state.currentTime;
+    if (!this.isVideo || !videoEl || !this.mediaUrl) return;
 
-      // Transfer source to video element
-      if (this.audioEl) {
+    // Attach media lifecycle listeners ONCE per mounted <video> element
+    if (!this.boundVideoElements.has(videoEl)) {
+      this.boundVideoElements.add(videoEl);
+      videoEl.addEventListener('play', () => {
+        if (this.activeMediaEl === videoEl) {
+          this.pausedByExternalAudioFocus = false;
+          this.onPlayStateChange(true);
+        }
+      });
+      videoEl.addEventListener('pause', () => {
+        if (this.activeMediaEl === videoEl) {
+          if (!this.isInternalPause && this.state.isPlaying) {
+            this.pausedByExternalAudioFocus = true;
+          }
+          this.onPlayStateChange(false);
+        }
+      });
+      videoEl.addEventListener('timeupdate', () => {
+        if (this.activeMediaEl === videoEl) {
+          this.onTimeUpdate();
+        }
+      });
+      videoEl.addEventListener('loadedmetadata', () => {
+        if (this.activeMediaEl === videoEl) {
+          this.onMetadataLoaded();
+        }
+      });
+      videoEl.addEventListener('ended', () => {
+        if (this.activeMediaEl === videoEl) {
+          this.onEnded();
+        }
+      });
+      videoEl.addEventListener('error', (e) => {
+        console.warn('Video engine error:', e);
+      });
+    }
+
+    // Pause background audio element silently without flipping isPlaying to false
+    if (this.audioEl && !this.audioEl.paused) {
+      this.isInternalPause = true;
+      try {
         this.audioEl.pause();
+      } catch {} finally {
+        this.isInternalPause = false;
       }
+    }
 
+    const shouldAutoPlay = this.state.isPlaying || this.pendingVideoAutoPlay;
+    const prevBoundSrc = videoEl.getAttribute('data-jam-src');
+    this.activeMediaEl = videoEl;
+
+    if (prevBoundSrc !== this.mediaUrl) {
+      const currentPos = this.state.currentTime || 0;
+      videoEl.setAttribute('data-jam-src', this.mediaUrl);
       videoEl.src = this.mediaUrl;
-      videoEl.currentTime = currentPos;
       videoEl.volume = this.state.volume;
+      videoEl.muted = this.state.isMuted;
       videoEl.playbackRate = this.state.playbackRate;
-      this.activeMediaEl = videoEl;
-
-      if (wasPlaying) {
-        videoEl.play().catch(() => {});
+      videoEl.load();
+      if (currentPos > 0) {
+        try {
+          videoEl.currentTime = currentPos;
+        } catch {}
       }
+    } else {
+      videoEl.volume = this.state.volume;
+      videoEl.muted = this.state.isMuted;
+      videoEl.playbackRate = this.state.playbackRate;
+    }
+
+    if (shouldAutoPlay) {
+      this.pendingVideoAutoPlay = false;
+      this.play();
     }
   }
 
   public async play() {
+    if (!this.activeMediaEl) {
+      if (this.isVideo && this.videoEl) {
+        this.bindVideoElement(this.videoEl);
+      } else if (!this.isVideo && this.audioEl) {
+        this.activeMediaEl = this.audioEl;
+      }
+    }
     if (!this.activeMediaEl) return;
+
     try {
+      this.lastPlayInitiatedAt = Date.now();
       this.pausedByExternalAudioFocus = false;
       this.stopAllOtherDomMedia(this.activeMediaEl);
-      this.requestNativeAudioFocus();
-      this.startAudioKeepAlive();
+      this.activeMediaEl.volume = this.state.volume;
+      this.activeMediaEl.muted = this.state.isMuted;
+      this.activeMediaEl.playbackRate = this.state.playbackRate;
       await this.activeMediaEl.play();
       this.state.isPlaying = true;
       this.requestWakeLock();
       this.notify();
     } catch (err) {
       console.warn('Playback start error:', err);
+      this.state.isPlaying = false;
+      this.notify();
     }
   }
 

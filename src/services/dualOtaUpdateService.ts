@@ -383,22 +383,38 @@ class DualOtaUpdateService {
   ): Promise<void> {
     try {
       const isStorePro = unifiedNotificationService.getCurrentApp() === 'store_pro';
-      const targetBundleUrl =
+      const primaryBundleUrl =
         isStorePro && manifest.customerBundleUrl ? manifest.customerBundleUrl : manifest.bundleUrl;
+      const fallbackBundleUrl = isStorePro
+        ? GITHUB_RELEASE_CUSTOMER_BUNDLE_ZIP_URL
+        : 'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/dist.zip';
+      const candidateBundleUrls = Array.from(new Set([primaryBundleUrl, fallbackBundleUrl].filter(Boolean)));
 
       this.updateStatus({
         state: 'downloading-bundle',
         latestVersion: manifest.version,
         progressPercent: 5,
         releaseNotes: manifest.releaseNotes,
-        bundleUrl: targetBundleUrl,
+        bundleUrl: primaryBundleUrl,
         message: `جاري تحميل التحديث الجديد (v${manifest.version}) في الخلفية...`
       });
 
-      const bundle = await CapacitorUpdater.download({
-        url: targetBundleUrl,
-        version: manifest.version
-      });
+      let bundle: any = null;
+      let lastErr: any = null;
+      for (const candidateUrl of candidateBundleUrls) {
+        try {
+          bundle = await CapacitorUpdater.download({
+            url: candidateUrl,
+            version: manifest.version
+          });
+          if (bundle && bundle.id) break;
+        } catch (dlErr) {
+          lastErr = dlErr;
+        }
+      }
+      if (!bundle || !bundle.id) {
+        throw lastErr || new Error('فشل تنزيل حزمة التحديث الهوائي');
+      }
 
       if (bundle && bundle.id) {
         // Stage bundle to activate automatically on next app session
@@ -412,7 +428,7 @@ class DualOtaUpdateService {
           progressPercent: 100,
           pendingBundleId: bundle.id,
           releaseNotes: manifest.releaseNotes,
-          message: `تم تجهيز تحديث جديد (v${manifest.version}) — سيُفعّل تلقائياً في الجلسة التالية`
+          message: `تم تجهيز تحديث جديد (v${manifest.version}) — اضغط "تفعيل الآن" أو أعد فتح التطبيق`
         });
 
         this.showGentleOtaReadyToast(manifest.version, bundle.id);
@@ -432,7 +448,7 @@ class DualOtaUpdateService {
       console.warn('[DualOTA] Background Capacitor bundle download failed:', err);
       this.updateStatus({
         state: 'error',
-        message: 'تعذر تحميل حزمة التحديث الهوائي في الخلفية'
+        message: `تعذر تحميل حزمة التحديث الهوائي: ${err?.message || 'خطأ اتصال'}`
       });
     }
   }

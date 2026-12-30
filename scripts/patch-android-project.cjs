@@ -1485,9 +1485,8 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void run() {
                     try {
-                        if (isPlaying) {
-                            requestAppAudioFocus();
-                        }
+                        // Do NOT call requestAppAudioFocus() here — Chromium WebView manages AudioFocus
+                        // natively for HTML5 <audio>/<video>; calling it here steals focus and pauses media.
                         Intent intent = new Intent(MainActivity.this, MediaPlaybackService.class);
                         intent.setAction(MediaPlaybackService.ACTION_UPDATE);
                         intent.putExtra("title", title != null ? title : "${appNameAr}");

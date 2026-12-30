@@ -1,12 +1,12 @@
 {
-  "version": "1.2.5",
-  "buildName": "1.2.5 - إصلاح شامل لأخطاء المراقب وتنظيف السجلات (JAM OTA v1.2.5)",
-  "versionCodeBase": 5500,
+  "version": "1.2.6",
+  "buildName": "1.2.6 - إصلاح مشغل الميديا والصوتيات وتقوية التحديث الهوائي (JAM OTA v1.2.6)",
+  "versionCodeBase": 5600,
   "minSupportedVersion": "1.0.5",
   "forceUpdate": false,
   "forceFullInstall": false,
   "notifyClients": true,
-  "releaseNotes": "الإصدار 1.2.5 (تحديث هوائي OTA) — إصلاح أخطاء /api/health، وحماية إشعارات Firebase على الأندرويد، وإضافة isCustomerAppVariant، وإزالة شارة الإصدار من شاشة الدخول، وحذف جميع الأخطاء القديمة التي تم إصلاحها تلقائياً.",
+  "releaseNotes": "الإصدار 1.2.6 (تحديث هوائي OTA) — إصلاح توقف مشغل الميديا الفوري عند تشغيل الأغاني والفيديو على الأندرويد (إلغاء تعارض AudioFocus وربط مستمعات الفيديو)، وتحسين موثوقية التحديث الهوائي مع رابط احتياطي تلقائي.",
   "repoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io.git",
   "releasesRepoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io",
   "downloads": {

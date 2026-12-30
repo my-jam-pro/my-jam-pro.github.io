@@ -134,7 +134,7 @@ export default function DualOtaUpdateCard() {
             <a
               href={
                 otaStatus.apkUrl ||
-                'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store.apk'
+                'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Jam-Store.apk'
               }
               target="_blank"
               rel="noreferrer"
@@ -146,7 +146,7 @@ export default function DualOtaUpdateCard() {
             <a
               href={
                 otaStatus.customerApkUrl ||
-                'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Store-Pro.apk'
+                'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Store-Pro.apk'
               }
               target="_blank"
               rel="noreferrer"
@@ -158,7 +158,7 @@ export default function DualOtaUpdateCard() {
             <a
               href={
                 otaStatus.exeUrl ||
-                'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/Jam-Store-Setup.exe'
+                'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/Jam-Store-Setup.exe'
               }
               target="_blank"
               rel="noreferrer"
