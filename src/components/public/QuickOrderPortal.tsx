@@ -418,7 +418,7 @@ export const QuickOrderPortal: React.FC = () => {
       }
 
       // 5. Display reassuring isolation notice to the user
-      setStoreSwitchNotice('تم التبديل بنجاح إلى هذا المتجر، وعزل وتحديث السلة والرتبة لخصوصية المتجر.');
+      setStoreSwitchNotice('تم الانتقال إلى هذا المتجر وتحديث السلة بنجاح.');
       const timer = setTimeout(() => setStoreSwitchNotice(null), 6000);
       return () => clearTimeout(timer);
     } else {
@@ -553,10 +553,10 @@ export const QuickOrderPortal: React.FC = () => {
         if (!shopData && targetId === DEMO_STORE_ID) {
           shopData = {
             id: targetId,
-            shopName: 'متجر العرض التجريبي • JAM System Pro',
-            shopNameEn: 'JAM Demo Store',
+            shopName: 'متجر العرض • JAM System Pro',
+            shopNameEn: 'JAM Store',
             shopPhone: '777000000',
-            shopAddress: 'صنعاء - وضع المحاكاة والعرض التجريبي',
+            shopAddress: 'صنعاء - الجمهورية اليمنية',
             shopLogo: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=160&auto=format&fit=crop&q=80',
             bannerUrl: 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?w=1200&auto=format&fit=crop&q=80',
             currency: 'ريال',
@@ -649,7 +649,7 @@ export const QuickOrderPortal: React.FC = () => {
         if (isMounted) {
           setShop({
             id: targetId,
-            shopName: targetId === DEMO_STORE_ID ? 'متجر العرض التجريبي • JAM System Pro' : isMasterAccount ? 'المتجر الرئيسي المعتمد • JAM System Pro' : `متجر ${targetId}`,
+            shopName: targetId === DEMO_STORE_ID ? 'متجر العرض • JAM System Pro' : isMasterAccount ? 'المتجر الرئيسي المعتمد • JAM System Pro' : `متجر ${targetId}`,
             shopNameEn: 'Store Portal',
             shopPhone: '',
             shopAddress: '',

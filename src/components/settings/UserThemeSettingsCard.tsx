@@ -47,7 +47,7 @@ export default function UserThemeSettingsCard({
   const handleUpdateTheme = async (patch: Partial<UserIsolatedThemeConfig>) => {
     const updated = await userThemeService.saveUserTheme(uid, patch);
     setThemeConfig(updated);
-    setSavedNotice('تم حفظ الثيم والألوان الافتراضية لحسابك بشكل معزول بنجاح');
+    setSavedNotice('تم حفظ المظهر والألوان الخاصة بحسابك بنجاح');
     setTimeout(() => setSavedNotice(null), 3000);
   };
 
@@ -137,17 +137,17 @@ export default function UserThemeSettingsCard({
           </div>
           <div>
             <h4 className="text-lg md:text-xl font-black text-slate-900 dark:text-white">
-              إعدادات اللون والثيم الموحدة (معزولة لكل مستخدم)
+              إعدادات اللون والمظهر
             </h4>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              اختر نوع الثيم الافتراضي الخاص بك وألوان الصفحات والخطوط والأدراج والسندات والفواتير والأزرار
+              اختر المظهر والألوان المناسبة لحسابك
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
           <UserCheck size={16} className="shrink-0" />
-          <span>معزول لحسابك فقط: {profile?.name || 'المستخدم الحالي'}</span>
+          <span>{profile?.name || 'المستخدم الحالي'}</span>
         </div>
       </div>
 

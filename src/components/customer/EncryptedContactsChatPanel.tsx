@@ -391,13 +391,8 @@ export const EncryptedContactsChatPanel: React.FC<EncryptedContactsChatPanelProp
         <div className="bg-violet-950/35 border-b border-violet-500/20 px-4 py-2 text-[11px] text-violet-200 flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            هذه المحادثة معزولة تماماً ومشفرة بمفتاح فريد (ECDH P-256 + AES-256-GCM) — لا يمكن لأي متجر أو طرف ثالث قراءتها.
+            هذه المحادثة خاصة ومحمية بالتشفير التام.
           </span>
-          {activePeer.peerFingerprint && (
-            <span className="font-mono text-[10px] text-slate-400">
-              بصمة المفتاح: {activePeer.peerFingerprint}
-            </span>
-          )}
         </div>
 
         {/* Decrypted Messages Feed */}
@@ -405,9 +400,9 @@ export const EncryptedContactsChatPanel: React.FC<EncryptedContactsChatPanelProp
           {messages.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 text-slate-400">
               <MessageSquareLock className="w-10 h-10 text-violet-400/70" />
-              <p className="text-sm font-bold text-slate-200">بدء محادثة مشفرة ومعزولة</p>
+              <p className="text-sm font-bold text-slate-200">بدء محادثة خاصة</p>
               <p className="text-xs max-w-xs">
-                كل رسالة تكتبها هنا تُشفّر على جهازك قبل إرسالها ولا تُفك إلا على جهاز الطرف الآخر.
+                رسائلك محمية وخاصة بينك وبين الطرف الآخر فقط.
               </p>
             </div>
           )}
@@ -683,7 +678,7 @@ export const EncryptedContactsChatPanel: React.FC<EncryptedContactsChatPanelProp
               <Users className="w-10 h-10 text-violet-400/70 mx-auto" />
               <p className="text-sm font-bold text-white">لا توجد محادثات مشفرة بعد</p>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                اضغط «مزامنة جهات الاتصال المسجلين» أو «إضافة جهة اتصال بالرقم» لبدء مراسلة آمنة ومعزولة مع معارفك المسجلين في Store pro.
+                اضغط «مزامنة جهات الاتصال المسجلين» أو «إضافة جهة اتصال بالرقم» لبدء مراسلة خاصة مع معارفك المسجلين في Store pro.
               </p>
             </div>
           )}
@@ -752,7 +747,7 @@ export const EncryptedContactsChatPanel: React.FC<EncryptedContactsChatPanelProp
           {filteredContacts.length === 0 && (
             <div className="rounded-2xl bg-slate-900/75 border border-slate-800 p-8 text-center space-y-2">
               <Phone className="w-9 h-9 text-slate-500 mx-auto" />
-              <p className="text-sm font-bold text-slate-200">قائمة جهات الاتصال المعزولة فارغة حالياً</p>
+              <p className="text-sm font-bold text-slate-200">قائمة جهات الاتصال فارغة حالياً</p>
               <p className="text-xs text-slate-400">
                 اضغط «مزامنة جهات الاتصال» أعلاه أو أضف رقم أي شخص لديه حساب Store pro.
               </p>
@@ -812,7 +807,7 @@ export const EncryptedContactsChatPanel: React.FC<EncryptedContactsChatPanelProp
                 disabled={addingManual}
                 className="w-full min-h-[46px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition"
               >
-                {addingManual ? 'جاري البحث الآمن بالبصمة المشفرة...' : 'تحقق وإضافة للقائمة المعزولة'}
+                {addingManual ? 'جاري البحث والتحقق...' : 'تحقق وإضافة للقائمة'}
               </button>
             </form>
           </div>

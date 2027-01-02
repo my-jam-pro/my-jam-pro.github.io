@@ -693,7 +693,7 @@ class EncryptedContactsChatServiceClass {
     return {
       ok: true,
       contact: contactRecord,
-      message: `تمت إضافة «${contactRecord.localContactName}» إلى جهات اتصالك المعزولة بنجاح.`,
+      message: `تمت إضافة «${contactRecord.localContactName}» إلى جهات اتصالك بنجاح.`,
     };
   }
 
@@ -857,7 +857,7 @@ class EncryptedContactsChatServiceClass {
               id: `spchat_${d.id}_${tsMs}`,
               channelId: 'ch_customer_private_chat',
               title: `رسالة مشفرة جديدة من ${senderName} 🔐`,
-              message: 'لديك رسالة خاصة محمية بتشفير طرف لطرف — اضغط لفتح الدردشة المعزولة.',
+              message: 'لديك رسالة خاصة جديدة — اضغط لفتح المحادثة.',
               targetApp: 'store_pro',
               explicitCurrentApp: 'store_pro',
             })

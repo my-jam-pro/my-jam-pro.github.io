@@ -441,10 +441,10 @@ export const VaultsTabContent: React.FC<VaultsTabContentProps> = ({
               <div>
                 <h3 className="text-xs font-black text-amber-400 flex items-center gap-2">
                   <span>🏷️</span>
-                  <span>تخصيص الصناديق المالية للأقسام وشيتات المسميات المعزولة للمتجر</span>
+                  <span>تخصيص الصناديق المالية للأقسام والمستودعات</span>
                 </h3>
                 <p className="text-[10px] text-zinc-400 mt-1 leading-relaxed">
-                  من خلال هذه اللوحة، يستطيع كل تاجر ربط فئة أو قسم معين (مثل الجوالات، الشاشات، قطع الغيار، الصيانة، وسوق الجملة B2B) بصندوق مالي أو مستودع مخصص بمعزل تام عن بقية المحلات.
+                  ربط كل فئة أو قسم بصندوق مالي أو مستودع مخصص لمتجرك.
                 </p>
               </div>
               <button
@@ -496,7 +496,7 @@ export const VaultsTabContent: React.FC<VaultsTabContentProps> = ({
               <div className="bg-slate-900 border border-white/5 rounded-2xl p-4">
                 <h4 className="text-xs font-bold text-zinc-300 mb-3 flex items-center gap-1.5 justify-start">
                   <span className="w-1.5 h-1.5 bg-amber-500 rounded-full" />
-                  <span>خريطة ربط الأقسام بالصناديق والمستودعات الفعالة (معزولة للمتجر)</span>
+                  <span>خريطة ربط الأقسام بالصناديق والمستودعات</span>
                 </h4>
 
                 <div className="overflow-x-auto">

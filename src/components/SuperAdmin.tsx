@@ -1718,20 +1718,7 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
     }
   }, [masterConfig]);
 
-  // Auto-heal & synchronize shops to apps if any discrepancies detected
-  useEffect(() => {
-    if (shops.length === 0) return;
-    const hasUnsynced = shops.some(s => {
-      const u = users.find(usr => usr.uid === (s.ownerId || s.id));
-      return !u || u.mobileAppEnabled === false || !u.is_desktop_allowed;
-    });
-    if (hasUnsynced && !isSyncingAllShops) {
-      const timer = setTimeout(() => {
-        syncAllShopsToApps(true);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [shops.length, users.length]);
+  // Manual sync is triggered explicitly from the button so opening SuperAdmin never mutates user docs unexpectedly.
 
   const handleUpdateSecurity = async (updates: any) => {
     setIsSecuritySaving(true);
@@ -3675,11 +3662,19 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
    * مزامنة ونشر شاملة لكافة حسابات المحلات لتطبيقات الجوال (APK)، وبوابة الزبائن (Store Pro)، وتطبيق الكمبيوتر (PC)
    */
   const syncAllShopsToApps = async (silent = false) => {
+    const isProtectedMasterRecord = (rec: any, uid: string) =>
+      !uid ||
+      uid === 'system' ||
+      uid === 'master-a777503191' ||
+      uid === profile?.uid ||
+      isMasterOwnerIdentity(rec, profile?.uid) ||
+      isMasterProjectOwner(rec);
+
     const allCandidateShopsMap = new Map<string, any>();
     for (const item of [...shops, ...storesList, ...b2bProfilesList]) {
       if (!item || item.isDeleted || item.status === 'deleted') continue;
       const uid = String(item.ownerId || item.ownerUid || item.id || item.storeId || '').trim();
-      if (!uid || uid === 'system' || uid === 'master-a777503191') continue;
+      if (isProtectedMasterRecord(item, uid)) continue;
       if (!allCandidateShopsMap.has(uid)) {
         allCandidateShopsMap.set(uid, item);
       } else {
@@ -3689,7 +3684,7 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
     for (const u of users) {
       if (!u || (u as any).isDeleted || u.status === 'deleted' || u.status === 'pending') continue;
       const uid = String(u.uid || '').trim();
-      if (!uid || uid === 'system' || uid === 'master-a777503191') continue;
+      if (isProtectedMasterRecord(u, uid)) continue;
       const roleLower = String(u.role || '').toLowerCase();
       if ((roleLower === 'owner' || roleLower === 'manager' || (u as any).isOwner === true) && !allCandidateShopsMap.has(uid)) {
         allCandidateShopsMap.set(uid, {
@@ -3707,18 +3702,24 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
     }
 
     const candidateShops = Array.from(allCandidateShopsMap.values());
-    if (isSyncingAllShops || candidateShops.length === 0) return;
+    if (isSyncingAllShops) return;
+    if (candidateShops.length === 0) {
+      if (!silent) {
+        setStatus({ type: 'success', message: '✅ جميع الحسابات متزامنة ومفعّلة بالفعل.' });
+      }
+      return;
+    }
     setIsSyncingAllShops(true);
-    if (!silent) setSyncStatusMsg('جاري فحص ومزامنة حسابات المحلات عبر قواعد البيانات وتفعيل تراخيص التطبيقات...');
+    if (!silent) setSyncStatusMsg('جاري فحص ومزامنة حسابات المحلات وتفعيل التراخيص...');
     
     try {
       await ensureSuperAdminAuth();
       let syncedCount = 0;
       for (const shop of candidateShops) {
         const uid = String(shop.ownerId || shop.ownerUid || shop.id || '').trim();
-        if (!uid || uid === 'system' || uid === 'master-a777503191') continue;
-
         const existingUser = users.find(u => u.uid === uid || u.ownerId === uid) || (shop.user as any) || {};
+        if (isProtectedMasterRecord(shop, uid) || isProtectedMasterRecord(existingUser, uid)) continue;
+
         const shopPhone = AccountPrefixService.cleanRawPhone(shop.phone || shop.shopPhone || existingUser.phone || '');
         const bType = shop.businessType || existingUser.businessType || 'wholesale';
         const prefix = AccountPrefixService.getPrefix(bType, 'owner');
@@ -5236,23 +5237,26 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
         (shop.shopName && u.shopName && String(u.shopName).toLowerCase() === String(shop.shopName).toLowerCase())
       );
     }
-    const isOrphan = !user;
+    const isMasterShop = isMasterOwnerIdentity(shop, profile?.uid) || isMasterProjectOwner(shop);
+    const isOrphan = !user && !isMasterShop;
     if (!user) {
-      user = {
-        uid: shop.ownerId || shop.id,
-        ownerId: shop.ownerId || shop.id,
-        name: shop.ownerName || shop.shopName || 'تاجر (غير ظاهر في التطبيقات)',
-        shopName: shop.shopName || 'متجر غير مرتبط بحساب',
-        email: shop.email || '',
-        phone: shop.phone || '',
-        status: 'disabled',
-        isActivated: false,
-        subscriptionType: 'expired',
-        businessType: shop.businessType || 'mobiles',
-        role: 'manager',
-        mobileAppEnabled: false,
-        is_desktop_allowed: false
-      } as any;
+      user = isMasterShop && profile
+        ? ({ ...profile, status: 'active', isActivated: true, mobileAppEnabled: true, is_desktop_allowed: true } as any)
+        : ({
+            uid: shop.ownerId || shop.id,
+            ownerId: shop.ownerId || shop.id,
+            name: shop.ownerName || shop.shopName || 'تاجر',
+            shopName: shop.shopName || 'متجر',
+            email: shop.email || '',
+            phone: shop.phone || '',
+            status: 'disabled',
+            isActivated: false,
+            subscriptionType: 'expired',
+            businessType: shop.businessType || 'mobiles',
+            role: 'manager',
+            mobileAppEnabled: false,
+            is_desktop_allowed: false
+          } as any);
     }
     return { ...shop, user, isOrphan };
   }).filter(s => {
@@ -5960,7 +5964,7 @@ function SuperAdminWorkspace({ profile }: SuperAdminProps) {
                     <button 
                       onClick={() => {
                         if (!isSubscriptionExpired(shop.user)) {
-                          alert("عذراً، هذا المتجر لا يزال اشتراكه سارياً ونشطاً! 🔒 لا يمكن مسح وسائط سيرفر المحل إلا إذا كان باهتاً منتهي الصلاحية.");
+                          inAppAlert("عذراً، هذا المتجر لا يزال اشتراكه سارياً ونشطاً! 🔒 لا يمكن مسح وسائط المحل إلا بعد انتهاء الاشتراك.", "warning");
                           return;
                         }
                         handleWipeShopMedia(shop.user);

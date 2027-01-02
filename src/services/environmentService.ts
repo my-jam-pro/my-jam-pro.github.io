@@ -55,20 +55,14 @@ class EnvironmentService {
   }
 
   private resolveEffectiveVersion(): string {
-    let best = this.appVersion;
+    // Always trust the actual compiled bundle version executing right now.
+    // A stale localStorage value from a rolled-back or cached OTA must never hide newer updates.
     if (typeof window !== 'undefined') {
       try {
-        const otaVer = localStorage.getItem('jam_ota_active_bundle_version');
-        if (
-          otaVer &&
-          !['2.', '3.', '4.'].some(p => otaVer.startsWith(p)) &&
-          compareSemverSafe(otaVer, best) > 0
-        ) {
-          best = otaVer;
-        }
+        localStorage.setItem('jam_ota_active_bundle_version', this.appVersion);
       } catch {}
     }
-    return best;
+    return this.appVersion;
   }
 
   /**

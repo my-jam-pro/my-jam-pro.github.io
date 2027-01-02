@@ -356,7 +356,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
       await setDoc(doc(db, 'quick_outflow_presets', presetId), payload);
       setNewPreset({ name: '', amount: '', category: 'الضرائب والزكاة والواجبات', details: '' });
       setShowAddPresetForm(false);
-      alert('✅ تم حفظ قالب الخرج السريع الجديد وتثبيته في القائمة بمعزل تام لمتجرك.');
+      alert('✅ تم حفظ قالب الخرج السريع الجديد وتثبيته في القائمة لمتجرك.');
     } catch (err: any) {
       alert('خطأ أثناء حفظ القالب: ' + err.message);
     }
@@ -389,7 +389,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
       await batch.commit();
       await initializeChartOfAccounts(ownerId);
       playBeep(880, 0.15);
-      alert('✅ تم توليد وتهيئة كافة شيتات المسميات، أقسام المشتريات، بنود الإيرادات والمصروفات، وشجرة الحسابات القياسية لمتجرك بمعزل تام وحفظها سحابياً ومحلياً بنجاح!');
+      alert('✅ تم تهيئة كافة أقسام المشتريات، بنود الإيرادات والمصروفات، وشجرة الحسابات القياسية لمتجرك بنجاح!');
     } catch (e: any) {
       alert('خطأ أثناء التهيئة: ' + e.message);
     }
@@ -4309,7 +4309,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
               </h1>
               <p className="text-[11px] text-slate-400 m-0 mt-0.5">
                 {workspaceMode === 'daily'
-                  ? 'تسجيل الدخل والخرج اليومي والمطابقة بترحيل مزدوج تلقائي ومعزول لمتجرك'
+                  ? 'تسجيل الدخل والخرج اليومي والمطابقة بترحيل مزدوج تلقائي'
                   : 'الخزائن والبنوك، دليل الحسابات والدفاتر، الأصول الثابتة، والتدقيق المالي الشامل'}
               </p>
             </div>
@@ -7083,7 +7083,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
                         >
                           <option value="">-- اختر حساب الجوالات/القطع لمراجعته --</option>
                           <option disabled value="" className="text-rose-400">
-                            ⚠️ تنبيه كاشف الحساب: يجب تهيئة وتغذية الحسابات والخرج والأصول أولاً لتتبع كشف الحساب والعمليات بشكل دقيق ومعزول!
+                            ⚠️ تنبيه: يرجى تهيئة الحسابات والخرج والأصول أولاً لتتبع كشف الحساب والعمليات بدقة!
                           </option>
                           {accountsList
                             .filter(a => ['1100', '1200', '1101', '2100', '4100', '5100', '5200'].includes(a.accountNumber))
@@ -8889,7 +8889,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
                 </div>
                 <div>
                   <h2 className="text-sm sm:text-base font-black text-white m-0">شيتات المسميات والربط التجاري B2B</h2>
-                  <p className="text-[11px] text-slate-400 m-0 mt-0.5">معزول لمتجرك بالكامل — ترحيل صفقات السوق، تثبيت المسميات القياسية، وتصدير Excel</p>
+                  <p className="text-[11px] text-slate-400 m-0 mt-0.5">ترحيل صفقات السوق، تثبيت المسميات القياسية، وتصدير Excel</p>
                 </div>
               </div>
               <button
@@ -9121,7 +9121,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
                 disabled={isAccSubmitting}
                 className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl transition-colors border-none cursor-pointer disabled:opacity-50"
               >
-                {isAccSubmitting ? 'جاري الترحيل...' : 'ترحيل الصفقة في شيتات متجرك المعزولة'}
+                {isAccSubmitting ? 'جاري الترحيل...' : 'ترحيل الصفقة في حسابات متجرك'}
               </button>
             </form>
 
@@ -9162,7 +9162,7 @@ export default function SmartAccountingHub({ profile, initialTab }: SmartAccount
                   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catsData), 'شيت الأقسام والمسميات');
                   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(accData), 'دليل شجرة الحسابات');
                   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txData), 'دفتر اليومية العام');
-                  XLSX.writeFile(wb, `شيتات_حسابات_المتجر_المعزول_${new Date().toISOString().split('T')[0]}.xlsx`);
+                  XLSX.writeFile(wb, `حسابات_المتجر_${new Date().toISOString().split('T')[0]}.xlsx`);
                 }}
                 className="flex-1 py-2.5 px-3 bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >

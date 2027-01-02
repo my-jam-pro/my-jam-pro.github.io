@@ -168,7 +168,7 @@ export default function MultiCurrencyCashDeskModal({
                 </span>
               </h3>
               <p className="text-xs text-slate-400 font-medium mt-0.5">
-                3 صناديق نقدية حقيقية ومعزولة لكل وردية (يمني / سعودي / دولار) مع الفرز التلقائي وقيد فروقات الصرف
+                3 صناديق نقدية مستقلة لكل وردية (يمني / سعودي / دولار) مع الفرز التلقائي وقيد فروقات الصرف
               </p>
             </div>
           </div>

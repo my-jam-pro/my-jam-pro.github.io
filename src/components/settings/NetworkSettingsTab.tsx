@@ -450,10 +450,10 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
             </div>
             <div>
               <h4 className="text-lg font-black text-navy-900 dark:text-white">
-                هرم المزامنة الرباعية الذكية (4-Tier Synchronization Priority)
+                نظام المزامنة الذكية متعدد المسارات
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                ترتيب أولويات نقل العمليات تلقائياً لضمان صفر توقف وصفر استهلاك لحصص فايربيس
+                ترتيب أولويات حفظ ونقل العمليات تلقائياً لضمان استمرارية العمل دون توقف
               </p>
             </div>
           </div>
@@ -464,13 +464,13 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
           <div className="p-5 rounded-2xl bg-gray-50 dark:bg-navy-900/60 border border-navy-100 dark:border-navy-700 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
-                المستوى 1 (فوري 0ms)
+                المسار 1 (فوري)
               </span>
               <HardDrive size={18} className="text-emerald-500" />
             </div>
-            <h5 className="font-black text-sm text-navy-900 dark:text-white">التخزين المحلي المحمي</h5>
+            <h5 className="font-black text-sm text-navy-900 dark:text-white">الحفظ المحلي الفوري</h5>
             <p className="text-xs text-gray-500 leading-relaxed">
-              كتابة الفاتورة فورياً برمز UUIDv4 مع مفتاح عدم التكرار opId في IndexedDB قبل أي خطوة أخرى.
+              حفظ الفواتير والعمليات فورياً على الجهاز مع حماية تلقائية ضد التكرار.
             </p>
           </div>
 
@@ -478,13 +478,13 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
           <div className="p-5 rounded-2xl bg-gray-50 dark:bg-navy-900/60 border border-navy-100 dark:border-navy-700 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500">
-                المستوى 2 (LAN المحل)
+                المسار 2 (شبكة المحل)
               </span>
               <Wifi size={18} className="text-blue-500" />
             </div>
-            <h5 className="font-black text-sm text-navy-900 dark:text-white">شبكة المحل عبر WebSocket</h5>
+            <h5 className="font-black text-sm text-navy-900 dark:text-white">شبكة المحل المحلية</h5>
             <p className="text-xs text-gray-500 leading-relaxed">
-              نقل مباشر لسيرفر كمبيوتر المالك عبر الراوتر المحلي دون الحاجة للإنترنت مشفر بـ HMAC-SHA256.
+              نقل مباشر وآمن إلى الجهاز الرئيسي داخل المحل عبر الراوتر المحلي دون الحاجة للإنترنت.
             </p>
           </div>
 
@@ -492,13 +492,13 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
           <div className="p-5 rounded-2xl bg-gray-50 dark:bg-navy-900/60 border border-navy-100 dark:border-navy-700 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-500">
-                المستوى 3 (السحاب)
+                المسار 3 (السحابة)
               </span>
               <Cloud size={18} className="text-purple-500" />
             </div>
-            <h5 className="font-black text-sm text-navy-900 dark:text-white">المزامنة السحابية Firebase</h5>
+            <h5 className="font-black text-sm text-navy-900 dark:text-white">المزامنة السحابية</h5>
             <p className="text-xs text-gray-500 leading-relaxed">
-              الرفع إلى Firestore عند توفر الإنترنت مع قفل منع التكرار opId ومراقبة الحصص المجانية.
+              حفظ تلقائي ومؤمّن على السحابة فور توفر الإنترنت لبقاء جميع أجهزتك متطابقة.
             </p>
           </div>
 
@@ -506,13 +506,13 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
           <div className="p-5 rounded-2xl bg-gray-50 dark:bg-navy-900/60 border border-navy-100 dark:border-navy-700 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500">
-                المستوى 4 (P2P مباشر)
+                المسار 4 (ربط مباشر)
               </span>
               <ArrowRightLeft size={18} className="text-amber-500" />
             </div>
-            <h5 className="font-black text-sm text-navy-900 dark:text-white">قناة WebRTC P2P المباشرة</h5>
+            <h5 className="font-black text-sm text-navy-900 dark:text-white">المزامنة المباشرة بين الأجهزة</h5>
             <p className="text-xs text-gray-500 leading-relaxed">
-              فتح قناة DataChannel مباشرة بين هاتف الكاشير وهاتف المالك عند نفاد حصص فايربيس بصفر تكلفة.
+              تبادل مباشر وسريع للعمليات بين أجهزة الكاشير وجهاز المالك كمسار احتياطي آمن.
             </p>
           </div>
         </div>
@@ -530,7 +530,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
                 الأجهزة المعتمدة والمتصلة حالياً بالشبكة
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                إدارة أجهزة الكاشير المصرح لها بتبادل الفواتير محلياً مع إمكانية عزل أي جهاز فوراً
+                إدارة أجهزة الكاشير المصرح لها بتبادل الفواتير محلياً مع إمكانية إيقاف أي جهاز فوراً
               </p>
             </div>
           </div>
@@ -591,7 +591,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
                       }}
                       className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-xl text-xs font-bold transition-all cursor-pointer"
                     >
-                      فصل فوري
+                      إلغاء الربط
                     </button>
                   </td>
                 </tr>
@@ -748,13 +748,13 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
           </div>
           <div className="p-4 bg-gray-50 dark:bg-navy-900/60 rounded-2xl border border-navy-100 dark:border-navy-700">
             <Cloud size={24} className="mx-auto text-emerald-500 mb-2" />
-            <h5 className="font-bold text-xs text-navy-900 dark:text-white">3. سحابة فايربيس (Firestore)</h5>
-            <p className="text-[10px] text-gray-400 mt-1">يرفع إليها السيرفر الرئيسي فقط لحماية الحصص والبيانات</p>
+            <h5 className="font-bold text-xs text-navy-900 dark:text-white">3. الحفظ السحابي الآمن</h5>
+            <p className="text-[10px] text-gray-400 mt-1">يرفع الجهاز الرئيسي النسخ الاحتياطية تلقائياً لحماية البيانات</p>
           </div>
         </div>
       </div>
 
-      {/* 🛡️ 3. Grace Sync Before Subscription Lock (حماية المزامنة عند انتهاء الاشتراك) */}
+      {/* 🛡️ 3. Grace Sync Before Subscription Lock */}
       <div className="bg-white dark:bg-navy-800 rounded-3xl p-6 md:p-8 border border-navy-100 dark:border-navy-700 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-navy-100 dark:border-navy-700">
           <div className="flex items-center gap-3">
@@ -763,7 +763,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
             </div>
             <div>
               <h4 className="text-lg font-black text-navy-900 dark:text-white">
-                حماية المزامنة عند انتهاء الاشتراك (Grace Sync before Lock)
+                حماية المزامنة التلقائية للفواتير
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 منع قفل الواجهة حتى يتم ترحيل ورفع كافة الفواتير العالقة بنسبة 100%
@@ -808,7 +808,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({ profile,
             </span>
           </p>
           <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-            💡 في حال انتهت صلاحية اشتراك المتجر، لن تُقفل الواجهة أو تظهر رسالة التجديد فوراً، بل يقوم صمام الأمان (Grace Sync) برفع كافة مبيعات وسندات اليوم المعلقة إلى فايربيس أولاً حتى تصبح 0 عملية معلقة، لحفظ حقوق التاجر ومنع ضياع أي فاتورة بيع.
+            يتم حفظ ومزامنة كافة الفواتير والعمليات المعلقة تلقائياً عند توفر الاتصال لضمان عدم فقدان أي بيانات.
           </p>
         </div>
       </div>

@@ -3117,7 +3117,7 @@ ${liveShortages.join('\n')}
                                               <option value="spare_parts">⚙️ مستودع قطع الغيار والخرود</option>
                                               <option value="mobiles">📱 مستودع صيانة الجوالات والأجهزة</option>
                                               <option value="accessories">🎧 مستودع الإكسسوارات والمبدلات</option>
-                                              <option value="damaged_isolated">⚠️ مستودع التوالف والمعزولات</option>
+                                              <option value="damaged_isolated">⚠️ مستودع التوالف والمرتجعات</option>
                                             </select>
                                           </div>
 

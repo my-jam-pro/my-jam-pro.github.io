@@ -223,7 +223,7 @@ export class VersionControlService {
       isForceUpdate: false,
       latestVersion: currentVersion,
       minSupportedVersion: localInfo.minSupported,
-      releaseNotes: 'نظام تشغيل التوافق المحلي محمي ومعزول بنجاح.',
+      releaseNotes: 'النظام يعمل بأحدث إعدادات الأمان والاستقرار.',
       updateUrlApk: DEFAULT_APK_URL,
       updateUrlExe: DEFAULT_EXE_URL,
       updateUrlWeb: DEFAULT_WEB_URL,

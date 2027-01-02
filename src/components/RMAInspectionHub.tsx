@@ -1814,7 +1814,7 @@ export default function RMAInspectionHub({ profile }: RMAInspectionHubProps) {
             {/* Warehouse selector pills */}
             <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold">
               {[
-                { id: 'all', label: 'كافة المستودعات المعزولة' },
+                { id: 'all', label: 'كافة مستودعات الفحص والتوالف' },
                 { id: 'inspection_quarantine', label: 'مخزن المعاينة والفحص' },
                 { id: 'repair_refurbish', label: 'مخزن الإصلاح والتجديد' },
                 { id: 'supplier_pending', label: 'أمانات الموردين' },
@@ -1918,7 +1918,7 @@ export default function RMAInspectionHub({ profile }: RMAInspectionHubProps) {
 
             {rmaList.filter(i => warehouseFilter === 'all' || i.warehouseLocation === warehouseFilter).length === 0 && (
               <div className="col-span-full p-12 text-center text-slate-500 font-bold bg-slate-900/40 rounded-3xl border border-white/5">
-                لا توجد أصناف في هذا المستودع المعزول حالياً.
+                لا توجد أصناف في هذا المستودع حالياً.
               </div>
             )}
           </div>

@@ -7893,9 +7893,9 @@ export default function MarketUI({ profile }: { profile: UserProfile | null }) {
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-black text-amber-300 flex items-center gap-1.5">
                             <Store size={13} className="text-amber-400" />
-                            <span>سلال الموردين المعزولة ({getAllSupplierCarts().length} موردين):</span>
+                            <span>سلال الموردين ({getAllSupplierCarts().length} موردين):</span>
                           </span>
-                          <span className="text-[9px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-bold">عزل فواتير تام ✅</span>
+                          <span className="text-[9px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-bold">فاتورة مستقلة لكل مورد</span>
                         </div>
                         <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                           {getAllSupplierCarts().map((sc) => (
@@ -7927,7 +7927,7 @@ export default function MarketUI({ profile }: { profile: UserProfile | null }) {
                         <Store size={12} />
                         <span>المورد النشط الحقيقي للفوترة: <b>{getWholesalerIdInCart()?.name}</b></span>
                       </div>
-                      <span className="text-[9px] text-gray-400">سلة معزولة مستقلة</span>
+                      <span className="text-[9px] text-gray-400">سلة مستقلة</span>
                     </div>
 
                     {/* Cart Drafts Saved Templates Section */}

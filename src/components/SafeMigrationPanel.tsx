@@ -172,13 +172,13 @@ export default function SafeMigrationPanel() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-white">بروتوكول الهجرة الآمنة والنسخ الاحتياطي (Safe Additive Migration)</h2>
+              <h2 className="text-xl font-bold text-white">حماية البيانات والنسخ الاحتياطي الآمن</h2>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                المرحلة الرابعة: حماية البيانات 100%
+                حماية البيانات 100%
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              التحكم في هجرة الهيكل بقوانين التحديث الإضافي (Additive Changes) لمنع فقدان البيانات وتأمين نسخ احتياطية تلقائية
+              حماية سجلات المتجر وتأمين نسخ احتياطية تلقائية لمنع فقدان أي بيانات
             </p>
           </div>
         </div>

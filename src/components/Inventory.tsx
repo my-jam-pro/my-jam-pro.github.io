@@ -2729,9 +2729,6 @@ export default function Inventory({ profile }: { profile: any }) {
                 >
                   <Layers size={15} />
                   <span>💎 قسم التسعير حسب الفئات</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono">
-                    المرحلة 4
-                  </span>
                 </button>
               </div>
 

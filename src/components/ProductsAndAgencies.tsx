@@ -429,16 +429,6 @@ export const ProductsAndAgencies: React.FC<ProductsAndAgenciesProps> = ({
           </div>
 
         </div>
-
-        {/* Visible Product level warning banner */}
-        <div className="p-2.5 bg-navy-950/80 rounded-2xl border border-white/5 flex items-center justify-between flex-wrap gap-2 text-[10px]">
-          <span className="text-gray-400 font-medium">
-            💡 نظام العزل النشط: معروضات السوق تخضع لمستوى الأمان. أنت الآن تتصفح المنتجات المناسبة لطبقتك التجارية لحماية سرية الأسواق.
-          </span>
-          <span className="text-emerald-400 font-bold">
-            مستواك: {currentUserLevel} ({getLevelLabel(currentUserLevel)})
-          </span>
-        </div>
       </div>
 
       {/* 3. Main Display Segment */}

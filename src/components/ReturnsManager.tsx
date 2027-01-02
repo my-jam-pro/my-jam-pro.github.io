@@ -633,7 +633,7 @@ export default function ReturnsManager({ profile }: ReturnsManagerProps) {
             barcode: item.barcode || '',
             quantity: item.quantity,
             reportedBy: profile?.name || 'مراقب الجرد',
-            remarks: `ترحيل معزول لارتجاع: ${item.reason || 'تلف عام'} [مسجل خلل: ${item.defectLog || '---'}]`,
+            remarks: `ترحيل مرتجع إلى قسم التوالف: ${item.reason || 'تلف عام'} [مسجل خلل: ${item.defectLog || '---'}]`,
             originReturnId: retId,
             createdAt: serverTimestamp()
           });
@@ -710,7 +710,7 @@ export default function ReturnsManager({ profile }: ReturnsManagerProps) {
       }
 
       alert(`🎉 تم اكتمال دورة التدقيق الثلاثي! تم توطين البضائع في (${
-        routeTarget === 'damaged' ? 'قسم التوالف والمعزولات' : 
+        routeTarget === 'damaged' ? 'قسم التوالف والمرتجعات' : 
         routeTarget === 'active' ? 'المخازن المتاحة للبيع' : 'سجل عهد المورد المعتمد'
       }) وموازنة الدفاتر المالية!`);
     } catch (err: any) {
@@ -1255,7 +1255,7 @@ export default function ReturnsManager({ profile }: ReturnsManagerProps) {
                                 <button
                                   onClick={() => handleAutomatedRoutingTrigger(retDoc, 'damaged')}
                                   className="px-3.5 py-2 bg-red-500 hover:bg-red-600 text-slate-950 font-black rounded-xl text-[10.5px] border-none cursor-pointer"
-                                  title="ترحيل الشحنات التالفة لقائمة التوالف المعزولة مالياً عن العرض البيعي"
+                                  title="ترحيل الشحنات التالفة إلى قسم التوالف والمرتجعات"
                                 >
                                   [مخزن التالف / Route Damaged] 🗑️
                                 </button>

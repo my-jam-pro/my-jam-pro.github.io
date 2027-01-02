@@ -1486,7 +1486,7 @@ function SmartImport({ profile }: SmartImportProps) {
       {/* Floating Info */}
       <div className="fixed bottom-6 right-6 md:right-1/2 md:translate-x-1/2 flex gap-4 px-6 py-4 bg-white/90 backdrop-blur-xl rounded-full border border-gray-100 shadow-2xl z-50">
          <div className="flex items-center gap-2 text-[10px] font-black text-navy-900 border-l border-gray-100 pl-4">
-            <ShieldCheck className="text-success" size={16} /> عزل تام للبيانات
+            <ShieldCheck className="text-success" size={16} /> حماية وخصوصية البيانات
          </div>
          <div className="flex items-center gap-2 text-[10px] font-black text-navy-900 border-l border-gray-100 pl-4">
             <Database className="text-brand-primary" size={16} /> مزامنة سحابية

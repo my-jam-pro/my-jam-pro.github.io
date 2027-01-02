@@ -50,19 +50,22 @@ export default function DualOtaUpdateCard() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-base md:text-lg font-black text-navy-900 dark:text-white">
-                التحديث الهوائي المزدوج (Dual OTA Live Updates)
+                تحديثات النظام التلقائية
               </h4>
               <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-mono">
                 الإصدار الحالي: v{otaStatus.currentVersion}
               </span>
-              {otaStatus.latestVersion && (
+              {otaStatus.latestVersion && otaStatus.latestVersion !== otaStatus.currentVersion && (
                 <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 font-mono">
-                  أحدث إصدار: v{otaStatus.latestVersion}
+                  الإصدار الجديد: v{otaStatus.latestVersion}
                 </span>
               )}
+              <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-300 border border-sky-500/25">
+                التحديث التلقائي عند السكون: نشط
+              </span>
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 font-bold">
-              فحص وتحديث مباشر من GitHub Releases (تحديث صامت للحزمة dist.zip على الأندرويد، وتحديث تلقائي عبر electron-updater للكمبيوتر).
+              يفحص التطبيق التحديثات تلقائياً في الخلفية ويُفعّلها بهدوء أثناء وقت السكون دون مقاطعة عملك.
             </p>
           </div>
         </div>
@@ -75,7 +78,7 @@ export default function DualOtaUpdateCard() {
               className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-md transition-all cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              <span>تفعيل التحديث الجاهز الآن (v{otaStatus.latestVersion})</span>
+              <span>تفعيل الآن (v{otaStatus.latestVersion})</span>
             </button>
           )}
 
@@ -86,7 +89,7 @@ export default function DualOtaUpdateCard() {
             className="px-5 py-2.5 rounded-2xl bg-brand-primary hover:opacity-95 disabled:opacity-60 text-white text-xs md:text-sm font-black flex items-center gap-2 shadow-md transition-all cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${isCheckingOrDownloading ? 'animate-spin' : ''}`} />
-            <span>{isCheckingOrDownloading ? 'جاري فحص التحديثات...' : 'فحص التحديثات الآن'}</span>
+            <span>{isCheckingOrDownloading ? 'جاري التحقق...' : 'تحقق الآن'}</span>
           </button>
         </div>
       </div>
@@ -95,7 +98,7 @@ export default function DualOtaUpdateCard() {
       <div className="bg-gray-50 dark:bg-navy-900/90 rounded-2xl p-3.5 border border-gray-200/70 dark:border-navy-700 space-y-2.5">
         <div className="flex items-center justify-between gap-2 text-xs font-bold">
           <div className="flex items-center gap-2">
-            {otaStatus.state === 'up-to-date' && (
+            {(otaStatus.state === 'up-to-date' || otaStatus.state === 'idle') && (
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
             )}
             {otaStatus.state === 'bundle-ready' && (
@@ -141,7 +144,7 @@ export default function DualOtaUpdateCard() {
               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>تحميل حزمة التجار الكاملة (Jam-Store.apk)</span>
+              <span>تحديث تطبيق التجار</span>
             </a>
             <a
               href={
@@ -153,7 +156,7 @@ export default function DualOtaUpdateCard() {
               className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>تحميل حزمة الزبائن (Store-Pro.apk)</span>
+              <span>تحديث تطبيق الزبائن</span>
             </a>
             <a
               href={
@@ -165,7 +168,7 @@ export default function DualOtaUpdateCard() {
               className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1.5"
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span>تحميل نسخة الكمبيوتر (Jam-Store-Setup.exe)</span>
+              <span>تحديث نسخة الكمبيوتر</span>
             </a>
           </div>
         )}

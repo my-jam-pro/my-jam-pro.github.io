@@ -1171,7 +1171,7 @@ export default function Users({ profile }: UsersProps) {
                       بوابة التحكم الموحدة بصلاحيات الموظفين والكاشير والصيانة
                     </h3>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      ضبط واجهات العمليات وما يمكن رؤيته لكل شخص باسمه وبشكل معزول تماماً
+                      ضبط واجهات العمليات وصلاحيات الوصول لكل موظف
                     </p>
                   </div>
                 </div>
@@ -1549,7 +1549,7 @@ export default function Users({ profile }: UsersProps) {
                       <div className="space-y-2 max-w-sm" dir="rtl">
                         <h4 className="text-base font-extrabold text-navy-900 dark:text-white">بوابة الصلاحيات شاغرة</h4>
                         <p className="text-xs text-gray-400 leading-relaxed">
-                          الرجاء تحديد أحد الموظفين من القائمة اليمنى لتبدأ فوراً بتعيين واجهاته المتاحة وصلاحياته العملياتية كحذف الفواتير ورؤية الأرباح وأسعار الشراء بالاسم وبشكل معزول.
+                          الرجاء تحديد أحد الموظفين من القائمة اليمنى لتعيين الواجهات والصلاحيات المتاحة له.
                         </p>
                       </div>
                     </div>

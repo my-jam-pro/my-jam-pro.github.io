@@ -204,13 +204,6 @@ export async function ensureSuperAdminAuth(
       }
     } catch {}
 
-    // Clear anonymous/non-superadmin session before signing in as SuperAdmin
-    try {
-      if (auth.currentUser && (auth.currentUser.isAnonymous || !isRecognizedSuperAdminEmail(auth.currentUser.email))) {
-        await withAuthTimeout(signOut(auth), 1500);
-      }
-    } catch {}
-
     const rawPass = (preferredPassword || '').trim();
     const candidatePasswords: string[] = [];
     if (rawPass.length >= 6) {
@@ -218,6 +211,18 @@ export async function ensureSuperAdminAuth(
     } else if (rawPass.length > 0) {
       candidatePasswords.push(`${rawPass}000000`.slice(0, 6));
     }
+
+    // Never sign out the active Firebase session if we do not have credentials to sign back in!
+    if (candidatePasswords.length === 0) {
+      return;
+    }
+
+    // Clear anonymous/non-superadmin session right before signing in as SuperAdmin
+    try {
+      if (auth.currentUser && (auth.currentUser.isAnonymous || !isRecognizedSuperAdminEmail(auth.currentUser.email))) {
+        await withAuthTimeout(signOut(auth), 1500);
+      }
+    } catch {}
 
     const candidateEmails: string[] = [];
     const cleanPreferred = (preferredEmail || '').trim().toLowerCase();

@@ -197,11 +197,11 @@ export default function MiniPendingOperationsWidget({ profile }: MiniPendingOper
                 <div className="p-2 rounded-xl bg-slate-950/80 border border-emerald-500/30 mb-3 text-[10px] leading-relaxed text-slate-300 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
-                    <span className="font-bold text-emerald-300">عزل تام: العمليات خاصة بهذا الجهاز والمستخدم فقط</span>
+                    <span className="font-bold text-emerald-300">العمليات الخاصة بهذا الجهاز وحسابك</span>
                   </div>
                   <div className="flex items-center gap-1 text-slate-400 font-mono text-[9px]">
                     {currentPlatform === 'desktop_exe' ? <Monitor size={12} className="text-sky-400" /> : <Smartphone size={12} className="text-purple-400" />}
-                    <span>{currentPlatform === 'desktop_exe' ? 'كمبيوتر EXE' : 'تطبيق/جوال'}</span>
+                    <span>{currentPlatform === 'desktop_exe' ? 'كمبيوتر' : 'جوال'}</span>
                   </div>
                 </div>
 

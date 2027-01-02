@@ -233,7 +233,7 @@ export default function AdaptiveCarts({ profile }: { profile?: any }) {
       ];
     } else if (activeTxType === "RETURN") {
       entries = [
-        { account: "مردودات مبيعات ومشتريات معزولة", debit: totalMicro, credit: 0n },
+        { account: "مردودات المبيعات والمشتريات", debit: totalMicro, credit: 0n },
         { account: "حساب تسوية المرتجع المعتمد لـ 2FA", debit: 0n, credit: totalMicro },
       ];
     }

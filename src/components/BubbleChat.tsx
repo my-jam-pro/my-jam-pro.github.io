@@ -178,11 +178,11 @@ export default function BubbleChat({ profile }: { profile: UserProfile | null })
                 )}
                 <div className="text-right">
                   <h4 className="text-xs font-black truncate max-w-[140px]">
-                    {selectedContact ? (selectedContact.name || selectedContact.shopName) : 'مراسلات المحل المعزولة 💬'}
+                    {selectedContact ? (selectedContact.name || selectedContact.shopName) : 'مراسلات المحل 💬'}
                   </h4>
                   <p className="text-[9px] text-indigo-200 font-bold flex items-center gap-1">
                     <Lock size={10} className="text-emerald-400" />
-                    <span>مراسلة خاصة معزولة 100%</span>
+                    <span>مراسلة خاصة وآمنة</span>
                   </p>
                 </div>
               </div>
@@ -234,9 +234,9 @@ export default function BubbleChat({ profile }: { profile: UserProfile | null })
                     <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mb-2">
                       <Shield size={28} />
                     </div>
-                    <p className="text-xs font-black text-slate-200">مراسلات موظفي المحل المعزولة</p>
+                    <p className="text-xs font-black text-slate-200">مراسلات موظفي المحل</p>
                     <p className="text-[10px] text-slate-400 text-center max-w-[240px] leading-relaxed">
-                      اختر أي موظف من الشريط العلوي لمراسلته مباشرة. المحادثات معزولة بالكامل بين الموظف والمدير ولا يمكن لأي موظف آخر الاطلاع عليها.
+                      اختر أي موظف من الشريط العلوي لمراسلته مباشرة بخصوصية تامة.
                     </p>
                   </div>
                 ) : (
@@ -244,7 +244,7 @@ export default function BubbleChat({ profile }: { profile: UserProfile | null })
                     <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0 custom-scrollbar">
                       {messages.length === 0 ? (
                         <div className="text-center py-8 text-slate-500 text-[10px]">
-                          بداية المحادثة المعزولة مع {selectedContact.name || selectedContact.shopName} 👋
+                          بداية المحادثة مع {selectedContact.name || selectedContact.shopName} 👋
                         </div>
                       ) : (
                         messages.map((msg) => {

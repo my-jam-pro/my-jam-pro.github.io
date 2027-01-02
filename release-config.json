@@ -1,12 +1,12 @@
 {
-  "version": "1.2.6",
-  "buildName": "1.2.6 - إصلاح مشغل الميديا والصوتيات وتقوية التحديث الهوائي (JAM OTA v1.2.6)",
-  "versionCodeBase": 5600,
+  "version": "1.2.7",
+  "buildName": "1.2.7 - إصلاح لوحة المطور ومشغل ستارة الإشعارات والتحديث التلقائي في السكون",
+  "versionCodeBase": 5700,
   "minSupportedVersion": "1.0.5",
   "forceUpdate": false,
   "forceFullInstall": false,
   "notifyClients": true,
-  "releaseNotes": "الإصدار 1.2.6 (تحديث هوائي OTA) — إصلاح توقف مشغل الميديا الفوري عند تشغيل الأغاني والفيديو على الأندرويد (إلغاء تعارض AudioFocus وربط مستمعات الفيديو)، وتحسين موثوقية التحديث الهوائي مع رابط احتياطي تلقائي.",
+  "releaseNotes": "الإصدار 1.2.7 — إصلاح خطأ لوحة تحكم المطور، إظهار مشغل الوسائط في ستارة إشعارات الأندرويد مع استمرار التشغيل بسلاسة، تحسين وتنقية عبارات الواجهة، وتفعيل التحديث الهوائي التلقائي في وقت السكون مع إصلاح زر التحقق من التحديثات.",
   "repoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io.git",
   "releasesRepoUrl": "https://github.com/my-jam-pro/my-jam-pro.github.io",
   "downloads": {

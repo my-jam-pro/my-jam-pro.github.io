@@ -740,8 +740,8 @@ export const UnifiedNotificationChannelsPanel: React.FC<UnifiedNotificationChann
           </h3>
           <span className="text-[10px] font-bold text-emerald-400">
             {effectiveApp === 'store_pro'
-              ? 'معزولة تماماً عن إشعارات التاجر الداخلية'
-              : 'محمية ومعزولة حصراً لتطبيق التجار'}
+              ? 'مخصصة لإشعارات الزبائن'
+              : 'مخصصة للتجار والموظفين والإدارة'}
           </span>
         </div>
         <div className="space-y-2">{specificChannels.map(renderChannelRow)}</div>

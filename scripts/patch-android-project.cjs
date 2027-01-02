@@ -413,14 +413,20 @@ public class MediaPlaybackService extends Service {
                 style.setMediaSession(mediaSession.getSessionToken());
             }
 
+            int smallIconRes = getApplicationInfo().icon;
+            if (smallIconRes == 0) {
+                smallIconRes = android.R.drawable.ic_media_play;
+            }
+
             builder
-                .setSmallIcon(getApplicationInfo().icon)
+                .setSmallIcon(smallIconRes)
                 .setContentTitle(currentTitle)
                 .setContentText(currentArtist)
                 .setContentIntent(contentPendingIntent)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(currentIsPlaying)
                 .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .addAction(prevAction)
                 .addAction(playPauseAction)
                 .addAction(nextAction)
@@ -437,6 +443,12 @@ public class MediaPlaybackService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.notify(NOTIFICATION_ID, notification);
+                }
+            } catch (Exception ignored) {}
         } catch (Exception ignored) {}
     }
 
@@ -1477,6 +1489,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void abandonAudioFocus() {
             abandonAppAudioFocus();
+        }
+
+        @JavascriptInterface
+        public boolean isMediaNotificationFocusSafe() {
+            return true;
         }
 
         @JavascriptInterface

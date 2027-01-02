@@ -2141,13 +2141,9 @@ export default function Settings({ profile }: SettingsProps) {
             <div className="min-w-0">
               <h2 className="text-sm md:text-lg font-black text-navy-900 dark:text-white truncate">إعدادات المحل والنظام</h2>
               <p className="text-[10px] md:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                معزول للمحل: {shopSettings.shopName}
+                {shopSettings.shopName}
               </p>
             </div>
-          </div>
-          <div className="px-2.5 py-1 md:py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] font-black text-emerald-700 dark:text-emerald-300 shrink-0">
-            <span className="hidden md:inline">معرف العزل المستقل:</span>
-            <span className="font-mono" dir="ltr">#{String(effectiveStoreId).slice(0, 10)}</span>
           </div>
         </div>
 
@@ -4508,11 +4504,11 @@ export default function Settings({ profile }: SettingsProps) {
                 <div className="card-glass p-8 border-navy-700/10 space-y-4">
                   <h4 className="font-bold flex items-center gap-2">
                     <AlertCircle size={18} className="text-amber-500" />
-                    بروتوكول الأمان وعزل صلاحيات المحل
+                    حماية وصلاحيات المحل
                   </h4>
                   <ul className="space-y-3 text-xs text-gray-500 font-bold list-disc pr-4 leading-relaxed">
                     <li>الرمز مكون من 4 أرقام ويجب حفظه جيداً لتأكيد العمليات الحساسة (مثل تعديل أرصدة الصناديق يدوياً).</li>
-                    <li>جميع إعدادات وصناديق ومستودعات هذا المحل معزولة تحت المعرف المستقل (<span className="font-mono text-brand-primary">#{effectiveStoreId}</span>).</li>
+                    <li>جميع إعدادات وصناديق ومستودعات هذا المحل محفوظة بخصوصية تامة لحسابك فقط.</li>
                     <li>عند نسيان الرمز، تواصل مع الإدارة لإعادة التعيين إلى الرمز الافتراضي (1234).</li>
                   </ul>
                 </div>

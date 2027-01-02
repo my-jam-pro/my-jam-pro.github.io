@@ -480,7 +480,7 @@ export const ShopQrShareCard: React.FC<ShopQrShareCardProps> = ({
           </div>
 
           <div class="footer">
-            مدعوم بنظام JAM System Pro لإدارة المبيعات والتجارة الذكية والشبكات المعزولة
+            مدعوم بنظام JAM System Pro لإدارة المبيعات والتجارة الذكية
           </div>
         </div>
         <script>
@@ -506,11 +506,8 @@ export const ShopQrShareCard: React.FC<ShopQrShareCardProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-lg sm:text-xl font-black text-white">
-                منظومة باركود الطلب الذاتي المزدوج (Cloud & Local Wi-Fi)
+                باركود الطلب الذاتي للمتجر
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                Hub 8765
-              </span>
             </div>
             <p className="text-xs text-slate-400 font-medium mt-0.5">
               توليد باركود سحابي أونلاين، وباركود شبكة واي فاي محلية بدون إنترنت
@@ -559,12 +556,9 @@ export const ShopQrShareCard: React.FC<ShopQrShareCardProps> = ({
               <h4 className="text-sm font-black text-white">
                 بوابة المتجر والطلب الذاتي: {shopName}
               </h4>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                معرف المتجر: {cleanShopId}
-              </span>
             </div>
             <p className="text-xs text-slate-300 font-medium mt-0.5">
-              باركود ورابط مخصص ومعزول تماماً لمؤسستك يربط زبائنك مباشرة بمنتجاتك وسلتك الخاصة
+              باركود ورابط خاص بمتجرك يربط زبائنك مباشرة بمنتجاتك
             </p>
           </div>
         </div>

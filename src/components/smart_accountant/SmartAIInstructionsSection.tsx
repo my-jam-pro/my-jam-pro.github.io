@@ -214,7 +214,7 @@ export const SmartAIInstructionsSection: React.FC<SmartAIInstructionsSectionProp
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-black text-amber-400">
             <ShieldCheck size={18} />
-            <span>قواعد الأمان المحاسبي المعزول:</span>
+            <span>قواعد الأمان المحاسبي:</span>
           </div>
           <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
             <li className="flex items-start gap-2">
@@ -223,7 +223,7 @@ export const SmartAIInstructionsSection: React.FC<SmartAIInstructionsSectionProp
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>عزل المتاجر:</strong> جميع القيود والحسابات محصورة ضمن معرف متجرك ولا تختلط بغيرها.</span>
+              <span><strong>خصوصية الحسابات:</strong> جميع القيود والحسابات محفوظة بأمان لمتجرك فقط.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" />

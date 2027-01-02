@@ -79,8 +79,6 @@ export const SaleInvoiceComponent: React.FC<SaleInvoiceProps> = ({ doc, customer
       {/* المجاميع والتوقيع */}
       <div className="mt-4 flex justify-between items-start text-xs">
         <div className="text-[10px] text-gray-500 max-w-[250px] leading-relaxed">
-          * خاضع لقوانين الحماية وعزل أسعار الجملة عن التجزئة بنظام Diamond Isolation.
-          <br />
           * يرجى الاحتفاظ بالفاتورة للمطالبة والضمان.
         </div>
         <div className="w-56 text-left space-y-1">

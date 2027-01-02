@@ -355,13 +355,10 @@ export const TieredPricingManager: React.FC<TieredPricingManagerProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
-                <span>التسعير حسب الفئات (B2B Price Matrix)</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono font-bold border border-amber-500/30">
-                  المرحلة الرابعة
-                </span>
+                <span>التسعير حسب الفئات</span>
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                إدارة مركزية لأسعار السلع بفئات (المستورد • جملة الجملة • الجملة • التجزئة) مع شريط احتساب وهوامش ذكية
+                إدارة أسعار السلع لفئات (المستورد • جملة الجملة • الجملة • التجزئة)
               </p>
             </div>
           </div>

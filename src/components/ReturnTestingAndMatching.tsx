@@ -1934,7 +1934,7 @@ export default function ReturnTestingAndMatching({ profile }: ReturnTestingAndMa
                             <div className="space-y-1">
                               <h5 className="text-xs font-black text-rose-300">📉 خيار الترحيل والإهلاك للتوالف والمردودات:</h5>
                               <p className="text-[10.5px] text-gray-400 leading-relaxed">
-                                سيتم إرسال المنتجات فوراً للمستودع المعزول "مخزن التوالف والمردودات" كخردة/تالف، مع تسجيل القيمة الإجمالية للمرتجع (<span className="text-[#cf8a3c] font-black font-mono">{selectedInvoice.items.reduce((sum, item) => sum + (item.price * item.quantity), 0).toLocaleString()} ر.ي</span>) كخسارة تشغيلية في موازنة المحل.
+                                سيتم إرسال المنتجات فوراً إلى "مخزن التوالف والمرتجعات"، مع تسجيل القيمة الإجمالية للمرتجع (<span className="text-[#cf8a3c] font-black font-mono">{selectedInvoice.items.reduce((sum, item) => sum + (item.price * item.quantity), 0).toLocaleString()} ر.ي</span>) كخسارة تشغيلية في موازنة المحل.
                               </p>
                             </div>
 

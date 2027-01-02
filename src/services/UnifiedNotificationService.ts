@@ -219,7 +219,7 @@ export const UNIFIED_NOTIFICATION_CHANNELS: Record<
   ch_customer_private_chat: {
     id: 'ch_customer_private_chat',
     nameAr: 'الدردشة المشفرة مع جهات الاتصال',
-    descriptionAr: 'رسائل فورية مشفرة ومعزولة بين جهات اتصالك المسجلين في تطبيق Store pro',
+    descriptionAr: 'رسائل فورية خاصة ومشفرة بين جهات اتصالك المسجلين في التطبيق',
     audience: 'customer',
     importance: 'high',
     defaultEnabled: true,

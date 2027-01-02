@@ -251,12 +251,9 @@ export const SelfOrderShareModal: React.FC<SelfOrderShareModalProps> = ({
             <div>
               <h3 className="text-lg font-black text-white flex items-center gap-2">
                 <span>مشاركة باركود الطلب الذاتي</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  معزول للزبائن
-                </span>
               </h3>
               <p className="text-xs text-slate-400 font-medium">
-                {shopName} • رمز المتجر: <span className="font-mono text-amber-400 font-bold">{shopId}</span>
+                {shopName}
               </p>
             </div>
           </div>
@@ -325,7 +322,7 @@ export const SelfOrderShareModal: React.FC<SelfOrderShareModalProps> = ({
               <span>دخول مجاني 100% للزبون بدون حساب أو تسجيل دخول</span>
             </p>
             <p className="text-[11px] text-slate-400 max-w-sm">
-              يفتح واجهة المنتجات المعزولة لمخزون هذا المتجر فقط بدون أي خلط مع أي متجر آخر.
+              يعرض منتجات هذا المتجر مباشرة لزبائنك لتصفحها والطلب بسهولة.
             </p>
           </div>
         </div>

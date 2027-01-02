@@ -5689,7 +5689,7 @@ export default function CustomerPortal() {
                         { id: 'voucher_vault', label: 'مركز الوثائق والسندات', icon: ShieldCheck, color: 'text-emerald-400', desc: 'أرشيف فواتيرك المحمي للطباعة' },
                         { id: 'notifications_center', label: 'مركز الإشعارات', icon: Bell, color: 'text-amber-400', desc: 'إشعاراتك والأصوات والأذان' },
                         { id: 'islamic_hub', label: 'القرآن والأذكار والأذان', icon: BookOpen, color: 'text-emerald-400', desc: 'المصحف وعلامة الوقف والأحاديث' },
-                        { id: 'encrypted_chat', label: 'مراسلة جهات الاتصال', icon: MessageSquareLock, color: 'text-violet-400', desc: 'دردشة مشفرة ومعزولة تماماً' },
+                        { id: 'encrypted_chat', label: 'مراسلة جهات الاتصال', icon: MessageSquareLock, color: 'text-violet-400', desc: 'دردشة خاصة وآمنة' },
                         { id: 'rewards', label: 'نقاط الولاء', icon: Gift, color: 'text-emerald-400', desc: 'حول نقاطك لمكافآت' },
                         { id: 'vault', label: 'الخزنة والألعاب', icon: Lock, color: 'text-royal-gold', desc: 'تحدي الأكواد والجوائز' },
                       ].map((item) => (
@@ -7603,11 +7603,11 @@ export default function CustomerPortal() {
                 {/* Arabic Content */}
                 <div className="p-5 bg-royal-gold/5 border border-royal-gold/20 rounded-2xl space-y-2 text-right">
                   <div className="flex items-center gap-2 text-royal-gold font-black text-sm">
-                    <span className="bg-royal-gold text-deep-navy px-2 py-0.5 rounded text-[10px] font-bold">قريباً جداً</span>
-                    <span>تطوير شبكة دفع رقمية متكاملة</span>
+                    <span className="bg-royal-gold text-deep-navy px-2 py-0.5 rounded text-[10px] font-bold">قريباً</span>
+                    <span>خدمة الدفع الإلكتروني JAM Pay</span>
                   </div>
                   <p className="text-gray-200 font-bold text-xs sm:text-sm leading-relaxed">
-                    🚀 ميزة JAM Pay قيد التطوير حالياً! نحن نعمل على بناء شبكة دفع رقمية متكاملة لتسهيل معاملاتكم المالية.. انتظرونا قريباً جداً في التحديث القادم.
+                    ستتوفر خدمة الدفع الإلكتروني JAM Pay قريباً لتسهيل جميع معاملاتكم المالية بكل أمان وسرعة.
                   </p>
                 </div>
 
@@ -7615,10 +7615,10 @@ export default function CustomerPortal() {
                 <div className="p-5 bg-white/[0.02] border border-white/15 rounded-2xl space-y-2 text-left" dir="ltr">
                   <div className="flex items-center gap-2 text-amber-400 font-black text-xs">
                     <span className="bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded text-[9px] font-bold">Coming Soon</span>
-                    <span>Integrated Payment Network</span>
+                    <span>JAM Pay Digital Payments</span>
                   </div>
                   <p className="text-gray-300 font-medium text-xs leading-relaxed">
-                    🚀 JAM Pay feature is currently under development! We are actively building an integrated digital payment network to streamline your financial transactions.. Stay tuned, coming very soon.
+                    JAM Pay digital payment service will be available soon for fast and secure transactions.
                   </p>
                 </div>
               </div>

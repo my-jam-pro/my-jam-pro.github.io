@@ -686,9 +686,6 @@ export default function SIMManagement({ profile }: SIMManagementProps) {
                 <Smartphone className="text-brand-primary animate-pulse" size={20} />
                 مستودع وخزانة حفظ الشرائح الرقمية
               </h3>
-              <span className="text-[9px] font-black uppercase tracking-wider bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full inline-block mt-1">
-                القسم المعزول: SIM Cards Warehouse 🔒
-              </span>
             </div>
             <div className="flex items-center gap-3 w-full md:w-auto">
               <UniversalReportButton

@@ -237,9 +237,9 @@ export default function AboutSystemModal({
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-1.5">
-                  <span className="text-xs font-bold text-[#d4af37]">عزل تام لبيانات المتجر</span>
+                  <span className="text-xs font-bold text-[#d4af37]">خصوصية وأمان بيانات المتجر</span>
                   <p className="text-[11px] text-gray-400">
-                    بيانات كل متجر وحساباته مشفرة ومفصولة كلياً ولا يمكن لأي طرف خارجي الاطلاع عليها.
+                    بيانات كل متجر وحساباته محمية ومشفرة بالكامل ولا يمكن لأي طرف خارجي الاطلاع عليها.
                   </p>
                 </div>
               </div>

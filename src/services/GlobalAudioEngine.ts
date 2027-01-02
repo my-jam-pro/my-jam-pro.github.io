@@ -112,15 +112,45 @@ class GlobalAudioEngineService {
     });
   }
 
-  public syncExternalMediaNotification(_title: string, _artist: string, _isPlaying: boolean) {
-    // On Android WebView, calling AndroidNativeBridge.updateMediaPlaybackNotification invokes
-    // MainActivity.requestAppAudioFocus(), which steals AudioFocus away from Chromium WebView's
-    // HTML5 <audio>/<video> element and immediately pauses playback!
-    // Native Android notification-shade & lock-screen controls are already handled cleanly by
-    // navigator.mediaSession without stealing WebView AudioFocus.
-    if (!this.state.allowNotificationShade) {
-      this.stopNativeMediaNotification();
-    }
+  public syncExternalMediaNotification(title: string, artist: string, isPlaying: boolean) {
+    try {
+      const bridge = typeof window !== 'undefined' ? (window as any).AndroidNativeBridge : null;
+      if (!this.state.allowNotificationShade) {
+        this.stopNativeMediaNotification();
+        return;
+      }
+      if (bridge && typeof bridge.updateMediaPlaybackNotification === 'function') {
+        const safeTitle = (title || this.state.fileName || 'مشغل الوسائط').trim();
+        const safeArtist = (artist || 'JAM System Pro').trim();
+        if (isPlaying) {
+          this.lastPlayInitiatedAt = Date.now();
+        }
+        bridge.updateMediaPlaybackNotification(safeTitle, safeArtist, Boolean(isPlaying));
+
+        // On legacy APKs (v1.2.3) that don't expose isMediaNotificationFocusSafe(),
+        // updateMediaPlaybackNotification(..., true) also called requestAppAudioFocus() on the UI thread.
+        // Release that duplicate focus right after starting MediaPlaybackService (without stopping the notification)
+        // and keep HTML5 <audio>/<video> playing seamlessly!
+        const isFocusSafeNative =
+          typeof bridge.isMediaNotificationFocusSafe === 'function' &&
+          Boolean(bridge.isMediaNotificationFocusSafe());
+        if (isPlaying && !isFocusSafeNative) {
+          const releaseAndEnsurePlayback = () => {
+            try {
+              if (typeof bridge.abandonAudioFocus === 'function') {
+                bridge.abandonAudioFocus();
+              }
+            } catch {}
+            if (this.state.isPlaying && this.activeMediaEl && this.activeMediaEl.paused && !this.isInternalPause) {
+              this.lastPlayInitiatedAt = Date.now();
+              this.activeMediaEl.play().catch(() => {});
+            }
+          };
+          setTimeout(releaseAndEnsurePlayback, 160);
+          setTimeout(releaseAndEnsurePlayback, 420);
+        }
+      }
+    } catch (_) {}
   }
 
   public stopNativeMediaNotification() {
@@ -301,9 +331,13 @@ class GlobalAudioEngineService {
         localStorage.getItem('JAM_APP_VARIANT')?.includes('CUSTOMER') ||
         localStorage.getItem('JAM_APP_VARIANT') === 'store_pro'
       );
-      const iconPath = isCustomer 
-        ? '/assets/icons/customer-vip-icon.png' 
+      const rawIconPath = isCustomer
+        ? '/assets/icons/customer-vip-icon.png'
         : '/app_icon_master_source/jam_app_icon_512.png';
+      const iconPath =
+        typeof window !== 'undefined' && window.location?.origin
+          ? new URL(rawIconPath, window.location.origin).href
+          : rawIconPath;
 
       const playlistCount = this.state.playlist.length;
       const albumTitle = playlistCount > 1 
@@ -856,6 +890,20 @@ class GlobalAudioEngineService {
       await this.activeMediaEl.play();
       this.state.isPlaying = true;
       this.requestWakeLock();
+      this.updateMediaSession();
+      const isCustomer =
+        typeof window !== 'undefined' &&
+        (localStorage.getItem('JAM_APP_VARIANT')?.includes('CUSTOMER') ||
+          localStorage.getItem('JAM_APP_VARIANT') === 'store_pro');
+      const artistLabel =
+        this.state.sourceKind === 'quran'
+          ? (this.state.quranArtist || 'القرآن الكريم - تلاوة')
+          : (isCustomer ? 'تطبيق Store pro' : 'JAM System Pro');
+      this.syncExternalMediaNotification(
+        this.state.fileName || 'مشغل الوسائط',
+        artistLabel,
+        true
+      );
       this.notify();
     } catch (err) {
       console.warn('Playback start error:', err);

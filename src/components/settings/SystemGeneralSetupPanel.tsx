@@ -236,7 +236,7 @@ export const SystemGeneralSetupPanel: React.FC<SystemGeneralSetupPanelProps> = (
       }
 
       playCustomAlertTone(tonePreset);
-      setSaveFeedback(`✓ تم حفظ وتعميم إعدادات التهيئة العامة والربط المحاسبي بمعزل تام للمحل (${shopSettings?.shopName || effectiveStoreId})`);
+      setSaveFeedback(`✓ تم حفظ إعدادات النظام والربط المحاسبي بنجاح (${shopSettings?.shopName || 'المحل'})`);
       setTimeout(() => setSaveFeedback(null), 4000);
     } catch (e: any) {
       console.error('Error saving general setup:', e);

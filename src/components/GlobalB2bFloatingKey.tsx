@@ -665,7 +665,7 @@ export default function GlobalB2bFloatingKey({ profile }: GlobalB2bFloatingKeyPr
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-white">خزانة الصلاحيات ومفاتيح الارتباط</h3>
-                    <p className="text-[10px] text-gray-400 mt-0.5">نظام الصلاحيات الذكي وعزل البيانات الموحد</p>
+                    <p className="text-[10px] text-gray-400 mt-0.5">إدارة الصلاحيات وربط الحسابات بأمان</p>
                   </div>
                 </div>
               </div>

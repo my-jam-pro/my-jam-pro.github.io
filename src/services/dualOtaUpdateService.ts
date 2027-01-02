@@ -1,15 +1,9 @@
 /**
- * 🚀 JAM System Pro & Store Pro — Dual OTA Live Updates Engine
+ * 🚀 JAM System Pro & Store Pro — Automatic Idle OTA Updates Engine
  * ============================================================================
- * Supports two complementary OTA update mechanisms connected to GitHub Releases:
- *  1. Desktop (Electron Auto-Updater): Checks GitHub Releases via `electron-updater`,
- *     shows the Mini Update Window with live progress %, and auto-restarts silently.
- *  2. Android (Capacitor OTA Live Bundle via `@capgo/capacitor-updater` Self-Hosted):
- *     Checks `version.json` in GitHub Releases on app launch or internet reconnect.
- *     - If `forceFullInstall: false` and a newer UI version exists: silently downloads
- *       `dist.zip` in the background, stages it locally for the next session (or
- *       immediate activation via a non-intrusive toast "تم تجهيز تحديث جديد").
- *     - If `forceFullInstall: true`: triggers full APK / EXE release notification.
+ * Automatically checks for updates in the background, downloads new bundles
+ * silently, and activates them seamlessly during user idle time (وقت السكون)
+ * without requiring manual button clicks or interrupting active work.
  * ============================================================================
  */
 
@@ -18,6 +12,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { VersionControlService } from './versionControlService';
 import { environmentService } from './environmentService';
 import { unifiedNotificationService } from './UnifiedNotificationService';
+import { globalAudioEngine } from './GlobalAudioEngine';
 
 export interface GithubReleaseVersionManifest {
   version: string;
@@ -52,18 +47,20 @@ export interface DualOtaStatus {
   customerApkUrl?: string;
   exeUrl?: string;
   pendingBundleId?: string;
+  lastCheckedAt?: number;
+  autoIdleEnabled: boolean;
 }
 
 const PRIMARY_PAGES_VERSION_JSON_URL =
   'https://my-jam-pro.github.io/version.json';
-const PRIMARY_RELEASE_VERSION_JSON_URL =
-  'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/version.json';
-const GITHUB_RELEASE_VERSION_JSON_URL =
-  'https://github.com/a777503191-web/Nambar1-Releases/releases/latest/download/version.json';
 const GITHUB_PAGES_VERSION_JSON_URL =
   'https://a777503191-web.github.io/Nambar1-Releases/version.json';
+const PRIMARY_RAW_VERSION_JSON_FALLBACK =
+  'https://raw.githubusercontent.com/my-jam-pro/my-jam-pro.github.io/main/version.json';
 const GITHUB_RAW_VERSION_JSON_FALLBACK =
   'https://raw.githubusercontent.com/a777503191-web/Nambar1-Releases/main/version.json';
+const PRIMARY_RELEASE_VERSION_JSON_URL =
+  'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/version.json';
 const GITHUB_RELEASE_BUNDLE_ZIP_URL =
   'https://my-jam-pro.github.io/dist.zip';
 const GITHUB_RELEASE_CUSTOMER_BUNDLE_ZIP_URL =
@@ -78,6 +75,13 @@ const DEFAULT_DESKTOP_EXE_URL =
 const STORAGE_ACTIVE_BUNDLE_VER = 'jam_ota_active_bundle_version';
 const STORAGE_STAGED_BUNDLE_VER = 'jam_ota_staged_bundle_version';
 const STORAGE_STAGED_BUNDLE_ID = 'jam_ota_staged_bundle_id';
+const SESSION_AUTO_APPLIED_VER = 'jam_ota_session_auto_applied_ver';
+
+const FETCH_TIMEOUT_MS = 6500;
+const CHECK_WATCHDOG_MS = 45000;
+const PERIODIC_CHECK_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
+const VISIBILITY_RECHECK_GAP_MS = 10 * 60 * 1000; // 10 minutes
+const IDLE_AUTO_APPLY_MS = 25 * 1000; // 25 seconds of user inactivity
 
 class DualOtaUpdateService {
   private status: DualOtaStatus = {
@@ -86,49 +90,59 @@ class DualOtaUpdateService {
     latestVersion: environmentService.getVersionInfo().version,
     forceFullInstall: false,
     progressPercent: 0,
-    message: 'النظام محدث وجاهز'
+    message: 'التحديث التلقائي نشط ويعمل بهدوء في الخلفية',
+    autoIdleEnabled: true
   };
 
   private listeners: Array<(status: DualOtaStatus) => void> = [];
   private isInitialized = false;
   private isChecking = false;
+  private checkingStartedAt = 0;
+  private lastCheckCompletedAt = 0;
+  private lastUserActivityAt = Date.now();
+  private isApplyingUpdate = false;
+  private idleWatcherTimer: ReturnType<typeof setInterval> | null = null;
+  private periodicCheckTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
-   * Initialize Dual OTA Engine on startup and bind online event listener
+   * Initialize Automatic Idle OTA Engine on startup
    */
   public async init(): Promise<void> {
     if (this.isInitialized || typeof window === 'undefined') return;
     this.isInitialized = true;
+    this.lastUserActivityAt = Date.now();
 
-    // 1. Confirm bundle health to CapacitorUpdater so it doesn't rollback on Android
+    // 1. Confirm running bundle health to CapacitorUpdater on native Android
     if (Capacitor.isNativePlatform()) {
       try {
         await CapacitorUpdater.notifyAppReady();
+        const compiledVer = this.getEffectiveCurrentVersion();
         const stagedVer = localStorage.getItem(STORAGE_STAGED_BUNDLE_VER);
-        if (stagedVer) {
-          localStorage.setItem(STORAGE_ACTIVE_BUNDLE_VER, stagedVer);
-          localStorage.setItem('jam_app_binary_version', stagedVer);
-          (window as any).__JAM_APP_VERSION__ = stagedVer;
+        // Clear staged flag once the running bundle has actually reached or exceeded it
+        if (stagedVer && VersionControlService.compareVersions(compiledVer, stagedVer) >= 0) {
           localStorage.removeItem(STORAGE_STAGED_BUNDLE_VER);
+          localStorage.removeItem(STORAGE_STAGED_BUNDLE_ID);
         }
+        localStorage.setItem(STORAGE_ACTIVE_BUNDLE_VER, compiledVer);
+        localStorage.setItem('jam_app_binary_version', compiledVer);
+        (window as any).__JAM_APP_VERSION__ = compiledVer;
       } catch (err) {
-        console.warn('[DualOTA] CapacitorUpdater.notifyAppReady notice:', err);
+        console.warn('[OTA] CapacitorUpdater.notifyAppReady notice:', err);
       }
 
-      // Listen for CapacitorUpdater download progress events
       try {
         CapacitorUpdater.addListener('download', (info: any) => {
           const pct = Math.min(100, Math.max(0, Math.round(Number(info?.percent || 0))));
           this.updateStatus({
             state: 'downloading-bundle',
             progressPercent: pct,
-            message: `جاري تحميل التحديث الهوائي في الخلفية... ${pct}%`
+            message: `جاري تنزيل التحديث في الخلفية... ${pct}%`
           });
         });
       } catch {}
     }
 
-    // 2. Listen for Electron main-process auto-updater events if running on Desktop
+    // 2. Listen for Electron main-process auto-updater events on Desktop
     const winAny = window as any;
     if (winAny.electronAPI && typeof winAny.electronAPI.onElectronUpdateStatus === 'function') {
       winAny.electronAPI.onElectronUpdateStatus((electronPayload: any) => {
@@ -148,21 +162,135 @@ class DualOtaUpdateService {
       });
     }
 
-    // 3. Automatically check for updates when internet connection becomes available
+    // 3. Track user activity passively to detect idle time (وقت السكون)
+    this.bindUserActivityTrackers();
+
+    // 4. Start idle auto-activation watcher (applies staged update when user is idle)
+    this.startIdleAutoApplyWatcher();
+
+    // 5. Auto-check on internet reconnect
     window.addEventListener('online', () => {
       setTimeout(() => {
         this.checkForUpdates({ silent: true }).catch(() => {});
-      }, 3000);
+      }, 2500);
     });
 
-    // 4. Perform initial background check 5 seconds after startup
+    // 6. Auto-check on app return to foreground + auto-apply staged native update when app goes to background
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.lastUserActivityAt = Date.now();
+          if (Date.now() - this.lastCheckCompletedAt >= VISIBILITY_RECHECK_GAP_MS) {
+            setTimeout(() => {
+              this.checkForUpdates({ silent: true }).catch(() => {});
+            }, 2500);
+          }
+        } else if (document.visibilityState === 'hidden') {
+          this.tryApplyStagedUpdateInBackground();
+        }
+      });
+    }
+
+    // 7. Initial silent check 4 seconds after startup
     setTimeout(() => {
       this.checkForUpdates({ silent: true }).catch(() => {});
+    }, 4000);
+
+    // 8. Periodic silent background check every 20 minutes
+    if (this.periodicCheckTimer) clearInterval(this.periodicCheckTimer);
+    this.periodicCheckTimer = setInterval(() => {
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        this.checkForUpdates({ silent: true }).catch(() => {});
+      }
+    }, PERIODIC_CHECK_INTERVAL_MS);
+  }
+
+  private bindUserActivityTrackers(): void {
+    if (typeof window === 'undefined') return;
+    const markActive = () => {
+      this.lastUserActivityAt = Date.now();
+    };
+    const events: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'keydown',
+      'touchstart',
+      'wheel',
+      'click'
+    ];
+    events.forEach((evt) => {
+      window.addEventListener(evt, markActive, { passive: true });
+    });
+  }
+
+  private isUserActivelyEditingOrListening(): boolean {
+    if (typeof document !== 'undefined') {
+      const el = document.activeElement as HTMLElement | null;
+      if (el) {
+        const tag = el.tagName?.toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) {
+          return true;
+        }
+      }
+    }
+    try {
+      const mediaState = globalAudioEngine.getState();
+      if (mediaState?.isPlaying) {
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  private startIdleAutoApplyWatcher(): void {
+    if (this.idleWatcherTimer) clearInterval(this.idleWatcherTimer);
+    this.idleWatcherTimer = setInterval(() => {
+      if (this.status.state !== 'bundle-ready' || this.isApplyingUpdate) return;
+      const idleDuration = Date.now() - this.lastUserActivityAt;
+      if (idleDuration < IDLE_AUTO_APPLY_MS) return;
+      if (this.isUserActivelyEditingOrListening()) return;
+
+      const targetVer = this.status.latestVersion;
+      if (targetVer && this.wasAutoAppliedThisSession(targetVer)) return;
+
+      this.markAutoAppliedThisSession(targetVer);
+      this.applyStagedUpdateImmediately().catch(() => {});
     }, 5000);
   }
 
+  private tryApplyStagedUpdateInBackground(): void {
+    if (this.status.state !== 'bundle-ready' || this.isApplyingUpdate) return;
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      if (globalAudioEngine.getState()?.isPlaying) return;
+    } catch {}
+    const targetVer = this.status.latestVersion;
+    if (targetVer && this.wasAutoAppliedThisSession(targetVer)) return;
+    this.markAutoAppliedThisSession(targetVer);
+    this.applyStagedUpdateImmediately().catch(() => {});
+  }
+
+  private wasAutoAppliedThisSession(version: string): boolean {
+    try {
+      return sessionStorage.getItem(SESSION_AUTO_APPLIED_VER) === version;
+    } catch {
+      return false;
+    }
+  }
+
+  private markAutoAppliedThisSession(version: string): void {
+    try {
+      if (version) {
+        sessionStorage.setItem(SESSION_AUTO_APPLIED_VER, version);
+      }
+    } catch {}
+  }
+
   public getStatus(): DualOtaStatus {
-    return { ...this.status, currentVersion: this.getEffectiveCurrentVersion() };
+    return {
+      ...this.status,
+      currentVersion: this.getEffectiveCurrentVersion(),
+      autoIdleEnabled: true
+    };
   }
 
   public subscribe(listener: (status: DualOtaStatus) => void): () => void {
@@ -177,7 +305,8 @@ class DualOtaUpdateService {
     this.status = {
       ...this.status,
       ...partial,
-      currentVersion: this.getEffectiveCurrentVersion()
+      currentVersion: this.getEffectiveCurrentVersion(),
+      autoIdleEnabled: true
     };
     const snapshot = this.getStatus();
     this.listeners.forEach((cb) => {
@@ -187,39 +316,51 @@ class DualOtaUpdateService {
     });
   }
 
+  /**
+   * Ground-truth version of the currently executing UI bundle.
+   */
   public getEffectiveCurrentVersion(): string {
-    const baseVer = environmentService.getVersionInfo().version;
-    if (typeof window === 'undefined') return baseVer;
-    const otaVer = localStorage.getItem(STORAGE_ACTIVE_BUNDLE_VER);
-    if (otaVer && VersionControlService.compareVersions(otaVer, baseVer) > 0) {
-      return otaVer;
+    return environmentService.getVersionInfo().version;
+  }
+
+  private async fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
     }
-    return baseVer;
   }
 
   /**
-   * Fetch `version.json` from GitHub Releases / GitHub Pages (with cache-busting query string)
+   * Fetch remote version manifest with fast timeouts and CORS-safe endpoints first.
    */
   public async fetchRemoteVersionManifest(): Promise<GithubReleaseVersionManifest | null> {
     const cacheBuster = `?t=${Date.now()}`;
     const candidateUrls = [
       `${PRIMARY_PAGES_VERSION_JSON_URL}${cacheBuster}`,
-      `${PRIMARY_RELEASE_VERSION_JSON_URL}${cacheBuster}`,
-      `${GITHUB_RELEASE_VERSION_JSON_URL}${cacheBuster}`,
       `${GITHUB_PAGES_VERSION_JSON_URL}${cacheBuster}`,
+      `${PRIMARY_RAW_VERSION_JSON_FALLBACK}${cacheBuster}`,
       `${GITHUB_RAW_VERSION_JSON_FALLBACK}${cacheBuster}`
     ];
 
+    // Native apps can also follow direct release redirects if all Pages/Raw mirrors fail
+    if (Capacitor.isNativePlatform()) {
+      candidateUrls.push(`${PRIMARY_RELEASE_VERSION_JSON_URL}${cacheBuster}`);
+    }
+
     for (const url of candidateUrls) {
       try {
-        const response = await fetch(url, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          cache: 'no-store'
-        });
+        const response = await this.fetchWithTimeout(url, FETCH_TIMEOUT_MS);
         if (response.ok) {
           const data = await response.json();
-          if (data && typeof data.version === 'string') {
+          if (data && typeof data.version === 'string' && data.version.trim()) {
             return {
               version: data.version.trim(),
               bundleUrl: data.bundleUrl || GITHUB_RELEASE_BUNDLE_ZIP_URL,
@@ -234,56 +375,78 @@ class DualOtaUpdateService {
           }
         }
       } catch {
-        // try next fallback URL
+        // try next mirror
       }
     }
     return null;
   }
 
   /**
-   * Check for updates across Electron Desktop, Android Capacitor OTA, and Full Install fallback
+   * Check for updates automatically or manually.
    */
   public async checkForUpdates(options: { silent?: boolean } = {}): Promise<DualOtaStatus> {
+    // Watchdog: unlock if a previous check got stuck for more than 45 seconds
+    if (this.isChecking && Date.now() - this.checkingStartedAt > CHECK_WATCHDOG_MS) {
+      this.isChecking = false;
+    }
     if (this.isChecking) return this.getStatus();
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      this.updateStatus({
-        state: 'error',
-        message: 'لا يوجد اتصال بالإنترنت لفحص التحديثات حالياً'
-      });
+      if (!options.silent) {
+        this.updateStatus({
+          state: 'error',
+          message: 'لا يوجد اتصال بالإنترنت لفحص التحديثات حالياً'
+        });
+      }
       return this.getStatus();
     }
 
     this.isChecking = true;
+    this.checkingStartedAt = Date.now();
     const currentVer = this.getEffectiveCurrentVersion();
 
-    this.updateStatus({
-      state: 'checking',
-      progressPercent: 0,
-      message: 'جاري فحص التحديثات من GitHub Releases...'
-    });
+    if (!options.silent || this.status.state !== 'bundle-ready') {
+      this.updateStatus({
+        state: 'checking',
+        progressPercent: 0,
+        message: 'جاري التحقق من توفر تحديثات جديدة...'
+      });
+    }
 
     try {
-      // 1. If running inside Electron Desktop, also trigger native electron-updater check
+      // 1. Desktop Electron updater trigger
       const winAny = typeof window !== 'undefined' ? (window as any) : {};
       if (winAny.electronAPI && typeof winAny.electronAPI.checkForElectronUpdates === 'function') {
         winAny.electronAPI.checkForElectronUpdates().catch(() => {});
       }
 
-      // 2. Fetch `version.json` manifest from GitHub Releases
+      // 2. Fetch latest version manifest
       const manifest = await this.fetchRemoteVersionManifest();
+      this.lastCheckCompletedAt = Date.now();
+
       if (!manifest) {
         this.isChecking = false;
-        this.updateStatus({
-          state: 'up-to-date',
-          latestVersion: currentVer,
-          message: `أنت على أحدث إصدار متاح (v${currentVer})`
-        });
+        if (!options.silent) {
+          this.updateStatus({
+            state: 'error',
+            lastCheckedAt: this.lastCheckCompletedAt,
+            message: 'تعذر الوصول إلى خادم التحديثات حالياً، يرجى المحاولة بعد قليل'
+          });
+        } else if (this.status.state === 'checking') {
+          this.updateStatus({
+            state: 'idle',
+            lastCheckedAt: this.lastCheckCompletedAt,
+            message: 'التحديث التلقائي نشط ويعمل بهدوء في الخلفية'
+          });
+        }
         return this.getStatus();
       }
 
       const isNewer = VersionControlService.compareVersions(manifest.version, currentVer) > 0;
       const alreadyStagedVer =
         typeof window !== 'undefined' ? localStorage.getItem(STORAGE_STAGED_BUNDLE_VER) : null;
+      const alreadyStagedId =
+        typeof window !== 'undefined' ? localStorage.getItem(STORAGE_STAGED_BUNDLE_ID) : null;
 
       if (!isNewer) {
         this.isChecking = false;
@@ -293,12 +456,13 @@ class DualOtaUpdateService {
           forceFullInstall: false,
           progressPercent: 100,
           releaseNotes: manifest.releaseNotes,
-          message: `أنت تستخدم أحدث إصدار (v${currentVer})`
+          lastCheckedAt: this.lastCheckCompletedAt,
+          message: `التطبيق محدث على أحدث إصدار (v${currentVer})`
         });
         return this.getStatus();
       }
 
-      // 3. Full APK / EXE Release Required (`forceFullInstall: true`)
+      // 3. Full Package Release Required (`forceFullInstall: true`)
       if (manifest.forceFullInstall) {
         this.isChecking = false;
         this.updateStatus({
@@ -309,7 +473,8 @@ class DualOtaUpdateService {
           apkUrl: manifest.apkUrl,
           customerApkUrl: manifest.customerApkUrl,
           exeUrl: manifest.exeUrl,
-          message: `يتوفر إصدار نظام كامل جديد (v${manifest.version}) يتطلب تثبيت الحزمة الكاملة`
+          lastCheckedAt: this.lastCheckCompletedAt,
+          message: `يتوفر إصدار رئيسي جديد (v${manifest.version}) جاهز للتثبيت`
         });
         this.showFullInstallBanner(manifest);
         unifiedNotificationService
@@ -317,39 +482,42 @@ class DualOtaUpdateService {
             id: `ota_full_${manifest.version}`,
             channelId: 'ch_updates',
             audience: 'all',
-            title: `🚀 يتوفر تحديث إصدار جديد (v${manifest.version})`,
+            title: `يتوفر إصدار جديد (v${manifest.version})`,
             message:
               manifest.releaseNotes?.trim() ||
-              `يتوفر إصدار نظام كامل جديد (v${manifest.version}) جاهز للتنزيل والتثبيت.`,
+              `يتوفر إصدار جديد للنظام (v${manifest.version}) جاهز للتنزيل والتثبيت.`,
             severity: 'info'
           })
           .catch(() => {});
         return this.getStatus();
       }
 
-      // 4. Live Bundle OTA (`dist.zip`) for Android Capacitor
+      // 4. Native Android OTA Bundle Download & Idle Auto-Activation
       if (Capacitor.isNativePlatform()) {
-        if (alreadyStagedVer === manifest.version) {
+        if (alreadyStagedVer === manifest.version && alreadyStagedId) {
           this.isChecking = false;
           this.updateStatus({
             state: 'bundle-ready',
             latestVersion: manifest.version,
             progressPercent: 100,
+            pendingBundleId: alreadyStagedId,
             releaseNotes: manifest.releaseNotes,
-            message: `تم تجهيز التحديث الجديد (v${manifest.version}) — سيُفعّل في الجلسة التالية`
+            lastCheckedAt: this.lastCheckCompletedAt,
+            message: `التحديث الجديد (v${manifest.version}) جاهز وسيُفعّل تلقائياً عند السكون`
           });
           if (!options.silent) {
-            this.showGentleOtaReadyToast(manifest.version);
+            this.showGentleOtaReadyToast(manifest.version, alreadyStagedId);
           }
           return this.getStatus();
         }
 
-        await this.downloadAndStageCapacitorBundle(manifest);
+        await this.downloadAndStageCapacitorBundle(manifest, options.silent);
         this.isChecking = false;
         return this.getStatus();
       }
 
-      // 5. Web / Desktop fallback when newer version exists in version.json
+      // 5. Web / PWA: Clear stale SW caches silently & stage for idle auto-refresh
+      this.clearWebRuntimeCaches().catch(() => {});
       this.isChecking = false;
       this.updateStatus({
         state: 'bundle-ready',
@@ -361,42 +529,72 @@ class DualOtaUpdateService {
         apkUrl: manifest.apkUrl,
         customerApkUrl: manifest.customerApkUrl,
         exeUrl: manifest.exeUrl,
-        message: `تم تجهيز تحديث جديد (v${manifest.version})`
+        lastCheckedAt: this.lastCheckCompletedAt,
+        message: `التحديث الجديد (v${manifest.version}) جاهز وسيُفعّل تلقائياً عند السكون`
       });
-      this.showGentleOtaReadyToast(manifest.version);
+      if (!options.silent) {
+        this.showGentleOtaReadyToast(manifest.version);
+      }
       return this.getStatus();
     } catch (err: any) {
       this.isChecking = false;
-      this.updateStatus({
-        state: 'error',
-        message: err?.message || 'تعذر التحقق من التحديثات حالياً'
-      });
+      this.lastCheckCompletedAt = Date.now();
+      if (!options.silent) {
+        this.updateStatus({
+          state: 'error',
+          lastCheckedAt: this.lastCheckCompletedAt,
+          message: err?.message || 'تعذر التحقق من التحديثات حالياً'
+        });
+      }
       return this.getStatus();
     }
   }
 
+  private async clearWebRuntimeCaches(): Promise<void> {
+    if (typeof window === 'undefined') return;
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {}
+  }
+
   /**
-   * Silently download `dist.zip` in the background on Android and stage it for the next session
+   * Silently download OTA bundle on Android and stage it for automatic activation
    */
   private async downloadAndStageCapacitorBundle(
-    manifest: GithubReleaseVersionManifest
+    manifest: GithubReleaseVersionManifest,
+    silent?: boolean
   ): Promise<void> {
     try {
       const isStorePro = unifiedNotificationService.getCurrentApp() === 'store_pro';
       const primaryBundleUrl =
         isStorePro && manifest.customerBundleUrl ? manifest.customerBundleUrl : manifest.bundleUrl;
+      const pagesDirectUrl = `${GITHUB_RELEASE_BUNDLE_ZIP_URL}?v=${encodeURIComponent(manifest.version)}`;
       const fallbackBundleUrl = isStorePro
         ? GITHUB_RELEASE_CUSTOMER_BUNDLE_ZIP_URL
         : 'https://github.com/my-jam-pro/my-jam-pro.github.io/releases/latest/download/dist.zip';
-      const candidateBundleUrls = Array.from(new Set([primaryBundleUrl, fallbackBundleUrl].filter(Boolean)));
+
+      const candidateBundleUrls = Array.from(
+        new Set(
+          isStorePro
+            ? [primaryBundleUrl, fallbackBundleUrl, pagesDirectUrl]
+            : [pagesDirectUrl, primaryBundleUrl, fallbackBundleUrl]
+        ).values()
+      ).filter(Boolean);
 
       this.updateStatus({
         state: 'downloading-bundle',
         latestVersion: manifest.version,
         progressPercent: 5,
         releaseNotes: manifest.releaseNotes,
-        bundleUrl: primaryBundleUrl,
-        message: `جاري تحميل التحديث الجديد (v${manifest.version}) في الخلفية...`
+        bundleUrl: candidateBundleUrls[0],
+        message: `جاري تنزيل التحديث الجديد (v${manifest.version}) في الخلفية...`
       });
 
       let bundle: any = null;
@@ -413,80 +611,84 @@ class DualOtaUpdateService {
         }
       }
       if (!bundle || !bundle.id) {
-        throw lastErr || new Error('فشل تنزيل حزمة التحديث الهوائي');
+        throw lastErr || new Error('تعذر تنزيل التحديث حالياً');
       }
 
-      if (bundle && bundle.id) {
-        // Stage bundle to activate automatically on next app session
-        await CapacitorUpdater.next({ id: bundle.id });
-        localStorage.setItem(STORAGE_STAGED_BUNDLE_VER, manifest.version);
-        localStorage.setItem(STORAGE_STAGED_BUNDLE_ID, bundle.id);
+      // Stage for next open AND prepare for idle auto-activation
+      await CapacitorUpdater.next({ id: bundle.id });
+      localStorage.setItem(STORAGE_STAGED_BUNDLE_VER, manifest.version);
+      localStorage.setItem(STORAGE_STAGED_BUNDLE_ID, bundle.id);
 
-        this.updateStatus({
-          state: 'bundle-ready',
-          latestVersion: manifest.version,
-          progressPercent: 100,
-          pendingBundleId: bundle.id,
-          releaseNotes: manifest.releaseNotes,
-          message: `تم تجهيز تحديث جديد (v${manifest.version}) — اضغط "تفعيل الآن" أو أعد فتح التطبيق`
-        });
+      this.updateStatus({
+        state: 'bundle-ready',
+        latestVersion: manifest.version,
+        progressPercent: 100,
+        pendingBundleId: bundle.id,
+        releaseNotes: manifest.releaseNotes,
+        lastCheckedAt: this.lastCheckCompletedAt,
+        message: `تم تنزيل التحديث (v${manifest.version}) وسيُفعّل تلقائياً عند السكون`
+      });
 
+      if (!silent) {
         this.showGentleOtaReadyToast(manifest.version, bundle.id);
-        unifiedNotificationService
-          .deliverLocalNotification({
-            id: `ota_bundle_${manifest.version}`,
-            channelId: 'ch_updates',
-            audience: 'all',
-            title: `✨ تم تجهيز التحديث الهوائي (v${manifest.version})`,
-            message:
-              'تم تنزيل التحديث الجديد بنجاح في الخلفية وسيُفعّل تلقائياً في الجلسة القادمة.',
-            severity: 'success'
-          })
-          .catch(() => {});
       }
+
+      unifiedNotificationService
+        .deliverLocalNotification({
+          id: `ota_bundle_${manifest.version}`,
+          channelId: 'ch_updates',
+          audience: 'all',
+          title: `تم تجهيز التحديث الجديد (v${manifest.version})`,
+          message: 'سيتم تفعيل التحديث تلقائياً أثناء وقت السكون دون مقاطعة عملك.',
+          severity: 'success'
+        })
+        .catch(() => {});
     } catch (err: any) {
-      console.warn('[DualOTA] Background Capacitor bundle download failed:', err);
+      console.warn('[OTA] Background Capacitor bundle download failed:', err);
       this.updateStatus({
         state: 'error',
-        message: `تعذر تحميل حزمة التحديث الهوائي: ${err?.message || 'خطأ اتصال'}`
+        lastCheckedAt: this.lastCheckCompletedAt,
+        message: 'تعذر تنزيل التحديث حالياً، سيعاود التطبيق المحاولة تلقائياً'
       });
     }
   }
 
   /**
-   * Activate staged OTA bundle immediately if the user clicks "تفعيل الآن"
+   * Activate staged update immediately (called automatically during idle time or manually by user)
    */
   public async applyStagedUpdateImmediately(): Promise<void> {
+    if (this.isApplyingUpdate) return;
+    this.isApplyingUpdate = true;
+
     const stagedId =
       this.status.pendingBundleId ||
       (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_STAGED_BUNDLE_ID) : null);
-    const stagedVer =
-      this.status.latestVersion ||
-      (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_STAGED_BUNDLE_VER) : null);
 
     if (Capacitor.isNativePlatform() && stagedId) {
       try {
-        if (stagedVer) {
-          localStorage.setItem(STORAGE_ACTIVE_BUNDLE_VER, stagedVer);
-          localStorage.removeItem(STORAGE_STAGED_BUNDLE_VER);
-        }
         await CapacitorUpdater.set({ id: stagedId });
         return;
       } catch (err) {
-        console.warn('[DualOTA] Immediate CapacitorUpdater.set failed, reloading:', err);
+        console.warn('[OTA] CapacitorUpdater.set notice:', err);
+        this.isApplyingUpdate = false;
+        return;
       }
     }
 
     if (typeof window !== 'undefined') {
-      if (stagedVer) {
-        localStorage.setItem(STORAGE_ACTIVE_BUNDLE_VER, stagedVer);
+      await this.clearWebRuntimeCaches().catch(() => {});
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', this.status.latestVersion || String(Date.now()));
+        window.location.replace(url.toString());
+      } catch {
+        window.location.reload();
       }
-      window.location.reload();
     }
   }
 
   /**
-   * Non-intrusive Arabic toast notification: "تم تجهيز تحديث جديد"
+   * Non-intrusive Arabic toast notification when user checks manually
    */
   private showGentleOtaReadyToast(version: string, bundleId?: string): void {
     if (typeof document === 'undefined') return;
@@ -504,12 +706,11 @@ class DualOtaUpdateService {
 
     const title = document.createElement('div');
     title.className = 'text-xs font-black text-amber-400';
-    title.textContent = `✨ تم تجهيز تحديث جديد (v${version})`;
+    title.textContent = `تم تجهيز التحديث الجديد (v${version})`;
 
     const subtitle = document.createElement('div');
     subtitle.className = 'text-[11px] text-slate-300';
-    subtitle.textContent =
-      'تم تنزيل التحديث في الخلفية وسيُفعّل تلقائياً في الجلسة القادمة أو فوراً.';
+    subtitle.textContent = 'سيُفعّل تلقائياً أثناء وقت السكون أو يمكنك تفعيله الآن.';
 
     textWrap.appendChild(title);
     textWrap.appendChild(subtitle);
@@ -534,7 +735,7 @@ class DualOtaUpdateService {
     closeBtn.type = 'button';
     closeBtn.className =
       'px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold cursor-pointer';
-    closeBtn.textContent = 'لاحقاً';
+    closeBtn.textContent = 'تلقائياً';
     closeBtn.onclick = () => toast.remove();
 
     actionsWrap.appendChild(applyBtn);
@@ -548,12 +749,9 @@ class DualOtaUpdateService {
       if (document.body.contains(toast)) {
         toast.remove();
       }
-    }, 14000);
+    }, 12000);
   }
 
-  /**
-   * Full APK / EXE Release notification when `forceFullInstall: true` in `version.json`
-   */
   private showFullInstallBanner(manifest: GithubReleaseVersionManifest): void {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
